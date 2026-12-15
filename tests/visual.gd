@@ -51,6 +51,9 @@ func key(code: Key,pressed: bool) -> void:
 	event.keycode=code
 	event.pressed=pressed
 	Input.parse_input_event(event)
+	# Deliver synthetic key transitions before measuring a fixed count of
+	# physics ticks, including the first tick after a synchronous capture.
+	Input.flush_buffered_events()
 
 func press(code: Key) -> void:
 	key(code,true)
@@ -100,10 +103,18 @@ func _initialize() -> void:
 	await capture("valley")
 	var start := p.position
 	key(KEY_W,true)
-	await physics(25)
+	verify(Input.is_physical_key_pressed(KEY_W),"W received")
+	var samples := 0
+	for i in 25:
+		await physics_frame
+		if Input.is_physical_key_pressed(KEY_W): samples+=1
 	key(KEY_W,false)
 	await physics(11)
-	verify(p.position.distance_to(start)>1.16 and p.is_on_floor(),"walk with W and stop on terrain")
+	var progress := p.position.distance_to(start)
+	print("W held ",samples,"/25, distance ",progress," m, position ",p.position," grounded ",p.is_on_floor()," focus ",root.has_focus())
+	verify(samples==25 and not Input.is_physical_key_pressed(KEY_W),"W down and up")
+	verify(progress>1.16,"move with W")
+	verify(p.is_on_floor(),"stop on terrain")
 	key(KEY_SPACE,true)
 	await physics(12)
 	key(KEY_SPACE,false)
@@ -162,6 +173,8 @@ func _initialize() -> void:
 	verify(chart.zoom==1 and chart.unproject(chart.project(pin)).distance_to(pin)<.5,"wheel zoom")
 	tap(chart.position+chart.project(pin),MOUSE_BUTTON_RIGHT)
 	verify(not game.bearing.marked,"clear pin")
+	p.position=game.world.point(0.,2.67)+Vector3.UP*.04
+	p.eye.rotation.x=-.194
 	await press(KEY_B)
 	await click("pick_shelter")
 	await capture("build")
@@ -169,6 +182,13 @@ func _initialize() -> void:
 	await physics(3)
 	verify(game.mode=="play" and game.camp.valid,"valid shelter preview")
 	await capture("preview")
+	var before := game.camp.ghost.position
+	tap(root.size*.5,MOUSE_BUTTON_WHEEL_UP)
+	await physics(3)
+	verify(game.camp.ghost.position.distance_to(before)>2.9 and game.bag.held()=="axe","adjust distance without switching items")
+	tap(root.size*.5,MOUSE_BUTTON_WHEEL_DOWN)
+	await physics(3)
+	verify(game.camp.valid and game.camp.ghost.position.is_equal_approx(before),"return placement to snap point")
 	tap(root.size*.5)
 	await physics(5)
 	verify(game.camp.records.size()==1,"place shelter by click")
@@ -205,5 +225,33 @@ func _initialize() -> void:
 	await click("continue")
 	await physics(17)
 	verify(game.mode=="play" and game.camp.records.size()==2 and game.bag.held()=="axe","continue by click")
+	p=game.player
+	p.position=game.camp.records[1][1]+Vector3.UP*.17
+	p.rotation.y=0.
+	p.eye.rotation.x=-.24
+	await physics(10)
+	await press(KEY_T)
+	verify(game.mode=="rest","open shelter rest panel")
+	await capture("rest")
+	await click("dawn")
+	verify(game.mode=="sleep","sleep until dawn")
+	await physics(240)
+	verify(game.mode=="play" and game.sky.day==2 and game.sky.hour>6.46,"wake the next day")
+	p.position=game.world.point(0,0)+Vector3.UP*.06
+	var tree: Node3D=game.world.nodes[4006]
+	p.position=game.world.point(tree.position.x,tree.position.z+2.36)+Vector3.UP*.04
+	p.rotation.y=0.
+	p.eye.rotation=Vector3(-.14,0,0)
+	await physics(15)
+	game.gather.aim(game)
+	verify(game.gather.target==tree,"eye ray targets tree")
+	var before_wood := game.bag.count("wood")
+	for hit in 3:
+		tap(root.size*.5)
+		if hit==0:
+			await physics(6)
+			await capture("strike")
+		await physics(28)
+	verify(game.bag.count("wood")==before_wood+game.vitals.B.harvest_yield and game.world.removed.has(4006),"LMB harvest timed impacts, chips and felled trunk")
 	print("WINDOW PASS ",checks," checks")
 	game.shutdown()

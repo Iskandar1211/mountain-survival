@@ -56,6 +56,22 @@ func resume(data: Array) -> void:
 	seek=data[7]
 	steering=data[8]
 
+func fire_escape(g: Node,dist: float) -> Vector3:
+	var closest: float=g.vitals.B.fire_deterrent
+	var danger := Vector3.ZERO
+	# A bear gives a lit camp a wide berth. The smaller torch only deters wolves.
+	if species==2 and g.bag.held()=="torch" and dist<g.vitals.B.torch_deterrent:
+		closest=dist
+		danger=position-g.player.position
+	for d: Array in g.camp.records.values():
+		if d[0]!="fire" or not d[3]: continue
+		var v: Vector3=position-d[1]
+		if v.length()>=closest: continue
+		danger=v
+		closest=v.length()
+	danger.y=0.
+	return danger.normalized()
+
 func tick(g: Node,dt: float) -> void:
 	var delta: Vector3=g.player.position-position
 	var dist := delta.length()
@@ -68,7 +84,16 @@ func tick(g: Node,dt: float) -> void:
 		var ray := PhysicsRayQueryParameters3D.create(position+Vector3.UP*0.6,g.player.position+Vector3.UP,1,[get_rid()])
 		var info := get_world_3d().direct_space_state.intersect_ray(ray)
 		threat=info.get("collider")==g.player
-	if threat:
+	var avoid := fire_escape(g,dist) if species>=2 else Vector3.ZERO
+	if avoid!=Vector3.ZERO:
+		if state!=State.FLEE: scan=0.
+		state=State.FLEE
+		heading=avoid
+		wait=1.4
+		threat=false
+	elif state==State.FLEE and species>=2 and wait>.0:
+		threat=false
+	elif threat:
 		seek=g.player.position
 		heading=delta.normalized()
 		if species<2:

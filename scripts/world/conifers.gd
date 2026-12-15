@@ -30,7 +30,11 @@ static func tree(variant: int,detailed: bool) -> ArrayMesh:
 	if detailed:
 		for i in 7:
 			var dir := Vector3.RIGHT.rotated(Vector3.UP,i*TAU/7)
-			g.tube(dir*.63-Vector3.UP*.112,dir*.138+Vector3.UP*(.206+cos(i)*.132),.054,.099,bark.darkened(.14),G.BARK,5)
+			var knee := dir*.243+Vector3.UP*(.064+.04*sin(i))
+			var start := dir*.126+Vector3.UP*(.39+.097*cos(i))
+			var end := dir*(.59+.15*cos(i*2.71))-Vector3.UP*.097
+			g.tube(start,knee,.086,.096,bark.darkened(.13),G.BARK,6)
+			g.tube(knee,end,.094,.027,bark.darkened(.19),G.BARK,6)
 		for i in 7:
 			var origin := height*(.63+(base-.7)*i/7.0)/h
 			var out := Vector3.RIGHT.rotated(Vector3.UP,i*2.4)

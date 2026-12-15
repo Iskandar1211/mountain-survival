@@ -11,6 +11,8 @@ var field: Field
 var rng := RandomNumberGenerator.new()
 var bins: Dictionary = {}
 var bloom: Array[Transform3D] = []
+var hillside: Array[Transform3D] = []
+var heather: Array[Transform3D] = []
 var gravel: Array[Transform3D] = []
 var reeds: Array[Transform3D] = []
 var mats: Array[ShaderMaterial]=[]
@@ -27,6 +29,7 @@ func setup(grid: Field, seed_value: int) -> void:
 		plants("tuft")
 		plants("blooms")
 		plants("rush")
+		plants("spires")
 		var g := G.new()
 		Specimens.stone(g,rng,Vector3.ZERO,Vector3(1,.64,.85),Color("978a7f"),6)
 		G.cache["gravel"]=g.finish()
@@ -34,6 +37,16 @@ func setup(grid: Field, seed_value: int) -> void:
 
 func populate(a: Vector3,c: Vector3) -> void:
 	var y := (a.y+c.y)*.5
+	if y>16.5 and y<80. and absf(a.y-c.y)<2.1:
+		var v := (a+c)*.5
+		var belt := .5+.21*sin(v.x*.49+v.z*.22)+.32*cos(v.x*.127-v.z*.26)
+		if rng.randf()<belt*.14:
+			for j in rng.randi_range(2,7):
+				var q := v+Vector3(rng.randf_range(-1.2,1.2),0,rng.randf_range(-1.2,1.2))
+				q.y=field.surface(q.x,q.z)-.033
+				var radius := rng.randf_range(.082,.48)
+				var b := Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3(radius,radius*.89,radius))
+				hillside.append(Transform3D(b,q))
 	if y<-.74 or y>30.0 or absf(a.y-c.y)>1.6: return
 	var center := (a+c)*.5
 	if y>.8 and y<25:
@@ -41,7 +54,10 @@ func populate(a: Vector3,c: Vector3) -> void:
 		if not bins.has(key): bins[key]=[]
 		var rot := Basis(Vector3.UP,rng.randf()*TAU)
 		bins[key].append(Transform3D(rot,center))
-		if y<16 and rng.randf()<.065:
+		var patchiness := .11+.071*sin(center.x*.32)+.095*cos(center.z*.59+center.x*.31)
+		if y>1.22 and rng.randf()<patchiness*.66:
+			heather.append(Transform3D(rot.scaled(Vector3.ONE*rng.randf_range(.58,1.06)),center))
+		if y<16 and rng.randf()<.098:
 			bloom.append(Transform3D(rot.scaled(Vector3.ONE*rng.randf_range(.62,1.25)),center))
 	if y<1.38:
 		var chance := .5+.27*sin(center.z*.6)+.24*sin(center.x*1.51)
@@ -65,6 +81,10 @@ func finish_patch(root: Node3D, patch: Soil.Patch, tufts: Array[Transform3D]) ->
 			cover_nodes.append(batch)
 	if not tufts.is_empty():
 		spawn(root,tufts,"tuft",vegetation(patch,Vector2(50,82)),120.0)
+	if not hillside.is_empty():
+		spawn(root,hillside,"gravel",G.paint(),103.)
+	if not heather.is_empty():
+		spawn(root,heather,"spires",vegetation(patch,Vector2(24,48)),78.)
 	if not bloom.is_empty():
 		spawn(root,bloom,"blooms",vegetation(patch,Vector2(32,53)),85.0)
 	if not reeds.is_empty():
@@ -72,6 +92,8 @@ func finish_patch(root: Node3D, patch: Soil.Patch, tufts: Array[Transform3D]) ->
 	if not gravel.is_empty():
 		spawn(root,gravel,"gravel",G.paint(),117.0)
 	bins.clear()
+	hillside.clear()
+	heather.clear()
 	bloom.clear()
 	gravel.clear()
 	reeds.clear()
@@ -168,12 +190,35 @@ func plants(key: String) -> void:
 					plant_vertex(st,tip-d,root,Color("a4712d"),sway,true)
 					plant_vertex(st,tip+d,root,Color("b57939"),sway,true)
 					plant_vertex(st,tip+Vector3.UP*.25,root,Color("e6c878"),sway,true)
+		"spires":
+			for i in 10:
+				var stem := Vector3.RIGHT.rotated(Vector3.UP,i*2.4)*rng.randf()*.49
+				var h := rng.randf_range(.39,.74)
+				var head := spray(st,stem,h,.008,LOW,i*2.4,true)
+				for j in 5:
+					var axis := Vector3.RIGHT.rotated(Vector3.UP,i*.3+j*2.41)
+					var base := stem.lerp(head,.09+j*.114)
+					var edge := axis.cross(Vector3.UP)*.048
+					var tip := base+axis*(.262-j*.024)+Vector3.UP*.083
+					plant_vertex(st,base-edge,stem,LOW,.064,false)
+					plant_vertex(st,base+edge,stem,LOW,.064,false)
+					plant_vertex(st,tip,stem,Color("99b55c"),.36,false)
+				var tint := Color("be9fe4") if i%2 else Color("867acc")
+				for j in 12:
+					var side := Vector3.RIGHT.rotated(Vector3.UP,j*2.4)
+					var cross_edge := side.cross(Vector3.UP)*(.033-j*.0014)
+					var pos := head-Vector3.UP*(.22-j*.02)
+					var end := pos+side*(.048-.0022*j)+Vector3.UP*.069
+					var a := h*1.53
+					plant_vertex(st,pos-cross_edge,stem,tint.darkened(.36),a,true)
+					plant_vertex(st,pos+cross_edge,stem,tint,a,true)
+					plant_vertex(st,end,stem,tint.lightened(.26),a,true)
 		"blooms":
 			for i in 11:
 				var root := Vector3.RIGHT.rotated(Vector3.UP,i*2.4)*rng.randf()*.68
 				var h := rng.randf_range(.29,.52)
 				var head := spray(st,root,h,.009,LOW,i*2.4,true)
-				var petal := Color("bca6ff") if i%3==0 else Color("fff3cc")
+				var petal := Color("f4a333") if i%3==0 else Color("fff3cc")
 				for j in 5:
 					var dir := Vector3.RIGHT.rotated(Vector3.UP,j*TAU/5)
 					var d := dir.cross(Vector3.UP)*.025

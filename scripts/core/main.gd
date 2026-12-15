@@ -14,6 +14,7 @@ var sky: Climate
 var camp: Camp
 var gather: Gather
 var vitals: Life
+var rest := preload("res://scripts/survival/rest.gd").new()
 var bag: Bag
 const Bearing = preload("res://scripts/world/bearing.gd")
 var bearing := Bearing.new()
@@ -40,7 +41,8 @@ var options := {
 var settings: Dictionary={}
 var live := false
 var benchmark := OS.get_cmdline_user_args().has("--benchmark-valley")
-var testing := benchmark or OS.get_cmdline_user_args().has("--test")
+var trail := OS.get_cmdline_user_args().has("--benchmark-trail")
+var testing := trail or benchmark or OS.get_cmdline_user_args().has("--test")
 
 func _ready() -> void:
 	if testing:
@@ -61,6 +63,11 @@ func _ready() -> void:
 	ui.g=self
 	get_tree().auto_accept_quit=false
 	if benchmark: measure.call_deferred()
+	elif trail: run_trail.call_deferred()
+
+func run_trail() -> void:
+	var test := preload("res://scripts/core/trail_benchmark.gd").new()
+	await test.run(self)
 
 func panorama() -> void:
 	live=false
@@ -117,9 +124,9 @@ func start(seed_value: int,data: Dictionary) -> void:
 		wildlife.append(animal)
 	player.position=world.point(0,0)+Vector3.UP*0.4
 	player.rotation.y=-.203
-	player.eye.rotation.x=-.068
+	player.eye.rotation.x=-.101
 	player.impact.connect(func(damage: float) -> void: vitals.hp-=damage)
-	player.step.connect(func() -> void: sound.step(self))
+	player.step.connect(footstep)
 	held_model=Equipment.new()
 	player.eye.add_child(held_model)
 	player.turned.connect(held_model.look_delta)
@@ -169,6 +176,10 @@ func start(seed_value: int,data: Dictionary) -> void:
 	ui.timer=0
 	set_mode("play")
 
+func footstep() -> void:
+	sound.step(self)
+	if player.position.y<.08: world.water.splash(player.position)
+
 func apply_settings() -> void:
 	player.sensitivity=settings["Мышь"]*0.001
 	player.bob=settings["Качание камеры"]
@@ -178,6 +189,7 @@ func apply_settings() -> void:
 	var quality := ["Низкая","Средняя","Высокая"].find(settings["Графика"])
 	world.cover.set_quality(quality)
 	world.water.quality=quality
+	world.airspace.banks.visible=quality>0
 	sky.sun.shadow_enabled=settings["Тени"]!="Выкл"
 	sky.sun.directional_shadow_max_distance=115 if settings["Тени"]=="Высокие" else 58
 	get_viewport().scaling_3d_scale={"Средняя":0.78,"Высокая":1.0,"Низкая":0.55}[settings["Графика"]]
@@ -252,13 +264,16 @@ func action(id: String) -> void:
 				notify("Не удалось прочесть сохранение")
 		"exit": shutdown()
 		"resume": set_mode("play")
+		"nap","dawn": rest.begin(self,id=="dawn")
 		"settings","help":
 			previous=mode
 			set_mode(id)
 		"back": set_mode(previous if mode in ["settings","help"] else "play")
 		"save": save_game()
 		"home":
-			if not live or save_game(): panorama()
+			if not live or save_game():
+				panorama()
+				ui.timer=0.
 		"use": use_item(ui.focus_slot)
 		"drop": gather.drop(self,ui.focus_slot)
 		_:
@@ -306,6 +321,9 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k: int=e.physical_keycode if e.physical_keycode else e.keycode
 		if mode=="loading": return
+		if mode=="sleep":
+			if k==KEY_ESCAPE: rest.wake(self,"Вы проснулись")
+			return
 		if ui.navigation(k): return
 		if k==KEY_F1 and mode in ["play","pause","help"]:
 			action("back" if mode=="help" else "help")
@@ -320,6 +338,9 @@ func _input(e: InputEvent) -> void:
 			set_mode("play" if mode==tabs[k] else tabs[k])
 			return
 		if mode!="play": return
+		if k==KEY_T:
+			rest.open(self)
+			return
 		if k==KEY_H: ui.hidden_hud=not ui.hidden_hud
 		if k>=KEY_1 and k<=KEY_9: bag.selected=k-KEY_1
 		if k==KEY_E:
@@ -331,7 +352,9 @@ func _input(e: InputEvent) -> void:
 		if k==KEY_R: camp.turns=(camp.turns+1)%4
 	if mode=="play" and e is InputEventMouseButton and e.pressed:
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			bag.selected=posmod(bag.selected+(1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),9)
+			var step := 1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+			if camp.choice!="": camp.adjust(-step)
+			else: bag.selected=posmod(bag.selected+step,9)
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if camp.choice!="": camp.place(self)
 			else: use_item(bag.selected)
@@ -340,9 +363,14 @@ func _input(e: InputEvent) -> void:
 			else: gather.collect(self,false)
 
 func _physics_process(dt: float) -> void:
+	if mode=="sleep":
+		rest.tick(self,dt)
+		return
 	if mode!="play": return
 	var p := player.position
+	world.airspace.birds.visible=sky.daylight>.12 and sky.weather not in [3,6]
 	world.soil.refresh()
+	world.water.advance(dt)
 	camp.tick(self,dt)
 	world.sites.visit(self)
 	bearing.update(self)

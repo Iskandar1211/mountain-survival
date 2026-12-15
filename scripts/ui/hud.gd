@@ -160,6 +160,7 @@ func meters(c: Ink) -> void:
 	var state := ""
 	if c.g.camp.heat: state="Огонь"
 	if c.g.camp.sheltered: state+=" + дом" if state!="" else "Укрытие"
+	if c.g.camp.sheltered: state="T   Отдых" if not c.g.camp.heat else "T   У огня"
 	if v.temp<v.B.hypothermia and state=="": state="Холод"
 	var t := p+Vector2(0,110)
 	var color := SKY if v.temp<36. else WHITE

@@ -7,6 +7,7 @@ var material := ShaderMaterial.new()
 var viewport: SubViewport
 var mirror: Camera3D
 var quality := 2
+var wakes: Array[Vector4]=[]
 var prev_size := Vector2i.ZERO
 
 func build(field: Field) -> void:
@@ -73,3 +74,18 @@ func _process(_dt: float) -> void:
 	mirror.far=eye.far
 	material.set_shader_parameter("reflectance",1.0-smoothstep(62,102,absf(p.x)))
 	viewport.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
+
+func splash(at: Vector3) -> void:
+	wakes.push_front(Vector4(at.x,at.z,0.,1.))
+	if wakes.size()>3: wakes.resize(3)
+
+func advance(dt: float) -> void:
+	for i in range(wakes.size()-1,-1,-1):
+		var v := wakes[i]
+		v.z+=dt
+		if v.z>=1.92:
+			material.set_shader_parameter("wake"+str(i),Vector4.ZERO)
+			wakes.remove_at(i)
+		else:
+			wakes[i]=v
+			material.set_shader_parameter("wake"+str(i),v)

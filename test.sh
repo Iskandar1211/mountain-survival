@@ -18,6 +18,8 @@ run_test ground
 run_test loop
 run_test extra
 run_test camp
+run_test rest
+run_test field
 run_test explore
 run_test navigation
 run_test compatibility

@@ -24,8 +24,9 @@ void fragment(){
 	float incline = clamp(1.-n.y,0.,1.);
 	float blotch = broad.r*.51 + mid.r*.36 + fine.g*.13;
 	float dry = smoothstep(.33,.68,blotch+height*.006);
-	vec3 turf = mix(vec3(.044,.105,.034),vec3(.265,.269,.073),dry);
+	vec3 turf = mix(vec3(.038,.107,.034),vec3(.238,.26,.077),dry);
 	turf = mix(turf,vec3(.32,.235,.098),smoothstep(.52,.68,mid.a*.62+fine.r*.38)*.62);
+	imprint *= clamp(.44+.67*fine.r+.43*debris.g,.52,1.0);
 	float soil = smoothstep(.59,.75,mid.r*.46+fine.r*.41+debris.r*.13+.1*incline);
 	turf = mix(turf,vec3(.179,.105,.048),max(soil,imprint.g*.92));
 	turf *= .61+.73*debris.r+.19*fine.g;

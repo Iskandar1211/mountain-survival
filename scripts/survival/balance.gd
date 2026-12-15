@@ -33,3 +33,14 @@ extends Resource
 @export var initial_fuel := 390.0
 @export var fire_capacity := 720.0
 @export var fuel_seconds := {"wood":180.0,"stick":45.0}
+@export var sleep_rate := 102.0
+@export var sleep_metabolism := 0.68
+@export var wake_reserve := 8.0
+@export var dawn := 6.5
+@export var short_rest := 2.0
+@export var threat_radius := 12.0
+@export var fire_deterrent := 7.5
+@export var torch_deterrent := 4.8
+@export var wade_speed := 0.58
+@export var deep_speed := 0.42
+@export var deep_water := -1.14

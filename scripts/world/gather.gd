@@ -46,7 +46,7 @@ func scan(g: Node) -> void:
 			prompt="ЛКМ   Разобрать"
 		elif kind=="fire": prompt=g.camp.fire_hint(d)
 		elif kind=="door": prompt="E   Закрыть дверь" if d[3] else "E   Открыть дверь"
-		else: prompt="Молоток  ·  разобрать"
+		elif kind=="shelter" and g.camp.sheltered: prompt="T   Отдохнуть"
 		return
 	# Allow the flame itself to be aimed at even above the ring of stones.
 	for obj: Node3D in g.camp.get_children():

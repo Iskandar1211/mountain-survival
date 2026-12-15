@@ -17,6 +17,7 @@ const Field = preload("res://scripts/world/height_field.gd")
 const Cover = preload("res://scripts/world/ground_cover.gd")
 var field := Field.new()
 var cover := Cover.new()
+var airspace := preload("res://scripts/world/airspace.gd").new()
 var water := preload("res://scripts/world/water.gd").new()
 var noise := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
@@ -189,6 +190,8 @@ func generate(key: int,changes: Dictionary,expand_forest:=true) -> void:
 
 	if extended: groves.plant(self,key)
 	landmarks()
+	add_child(airspace)
+	airspace.populate(key)
 	preload("res://scripts/world/massifs.gd").new().generate(self,key)
 	soil.refresh()
 

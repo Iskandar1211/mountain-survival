@@ -8,6 +8,7 @@ var choice := ""
 var ghost: Node3D
 var material := ShaderMaterial.new()
 var turns := 0
+var offset := 0.
 var valid := false
 var reason := ""
 var records: Dictionary={}
@@ -23,8 +24,8 @@ func _init() -> void:
 	query.collision_mask=4
 
 func hint() -> String:
-	if not valid: return reason+"    ·    R  Повернуть     ПКМ  Отмена"
-	return "ЛКМ  Поставить     R  Повернуть     ПКМ  Отмена"
+	if not valid: return reason+"    ·    Колесо  Дальность     R  Повернуть     ПКМ  Отмена"
+	return "ЛКМ  Поставить     R  Повернуть     Колесо  Дальность     ПКМ  Отмена"
 
 func model(id: String,preview_mode: bool) -> Node3D:
 	var obj := Node3D.new()
@@ -42,9 +43,14 @@ func select(id: String) -> void:
 		ghost.queue_free()
 	ghost=null
 	choice=id
+	offset=0.
 	valid=false
 	reason=""
 	if id!="": ghost=model(id,true)
+
+func adjust(step: int) -> void:
+	var stride := .52 if choice=="fire" else 1.51
+	offset=clampf(offset+stride*step,-4.53,4.53)
 
 func preview(g: Node) -> void:
 	if choice=="": return
@@ -56,7 +62,9 @@ func preview(g: Node) -> void:
 		ghost.set_meta("painted",true)
 
 func placement_error(g: Node) -> String:
-	var range_m := clampf(1.58/maxf(.01,tan(-g.player.eye.rotation.x)),1.86,3.7)
+	var maximum := 5.75 if choice=="shelter" else 3.7
+	var gaze := clampf(1.58/maxf(.01,tan(-g.player.eye.rotation.x)),1.86,maximum)
+	var range_m := clampf(gaze+offset,1.51,5.25 if choice=="fire" else 7.9)
 	var pos: Vector3=g.player.position-g.player.basis.z*range_m
 	if choice!="fire":
 		pos.x=snappedf(pos.x,3)
@@ -87,6 +95,10 @@ func placement_error(g: Node) -> String:
 		if edge or choice=="roof": return "Требуется основание"
 		if lo<.04: return "Нужна сухая земля"
 		if hi-lo>(.22 if choice=="fire" else .61): return "Слишком крутой склон"
+	if choice in ["shelter","floor","fire"]:
+		var sight := PhysicsRayQueryParameters3D.create(g.player.eye.global_position,center+Vector3.UP*.84,1,[g.player.get_rid()])
+		var obstacle := get_world_3d().direct_space_state.intersect_ray(sight)
+		if not obstacle.is_empty(): return "Препятствие перед вами"
 	if choice=="roof" and support_count(center)<2: return "Нужны две стены"
 	for d: Array in records.values():
 		if d[1].distance_to(pos)<.5 and (d[0]==choice or not (d[0]=="floor" or choice=="roof" or d[0]=="roof")):
@@ -96,7 +108,8 @@ func placement_error(g: Node) -> String:
 	var size := Vector3(3.26,3.37,3.26)
 	if edge: size=Vector3(2.77,2.58,.13)
 	if choice=="fire": size=Vector3(1.17,.66,1.17)
-	if choice=="floor" or choice=="roof": size=Vector3(2.96,.14,2.96)
+	if choice=="floor": size=Vector3(2.79,.14,2.79)
+	if choice=="roof": size=Vector3(2.96,.14,2.96)
 	box.size=size
 	var mid := 2.75 if choice=="roof" else size.y/2+.018
 	query.transform=Transform3D(ghost.basis,pos+Vector3.UP*mid)

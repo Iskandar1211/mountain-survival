@@ -1,6 +1,7 @@
 extends "res://scripts/ui/ink.gd"
 const TABS := {"bag":"Рюкзак","craft":"Мастерская","build":"Строительство","map":"Карта"}
 const KEYS := ["I","C","B","M"]
+var bivouac := preload("res://scripts/ui/bivouac.gd").new()
 var front := preload("res://scripts/ui/front.gd").new()
 var hud := preload("res://scripts/ui/hud.gd").new()
 var pack := preload("res://scripts/ui/pack.gd").new()
@@ -60,6 +61,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO,size),Color(SHADE,.79))
 		fade(Rect2(0,0,size.x,size.y*.74),Color("0a1519b9"),Color("14242b00"),true)
 		if g.mode=="settings": front.settings(self)
+		elif g.mode in ["sleep","rest"]: bivouac.draw(self)
 		elif g.mode=="help": controls(mid-Vector2(493,260))
 		else:
 			var p := mid-Vector2(539,287)
@@ -72,7 +74,7 @@ func _draw() -> void:
 					chart.position=p.round()
 					chart.size=Vector2.ONE*516.
 					chart.legend(self,p+Vector2(589,0))
-	if timer>0 and g.mode not in ["menu","dead","loading"]:
+	if timer>0 and g.mode not in ["dead","loading","rest","sleep"]:
 		var alpha := clampf(timer*3.,0.,1.)
 		var p := Vector2(size.x-42,101 if g.mode=="play" else 38)
 		var w := measure(message,17,bold)+55
@@ -118,11 +120,14 @@ func controls(p: Vector2) -> void:
 		txt(pairs[i][1],at+Vector2(115,0),17)
 		rule(at+Vector2(0,18),at+Vector2(459,18))
 
+	txt("T   Отдых в укрытии         F1   Справка",p+Vector2(0,541),16,GOLD)
+
 func navigation(key: int) -> bool:
 	if g.mode in ["play","loading"]: return false
 	if key==KEY_ENTER or key==KEY_KP_ENTER:
 		if g.mode in ["menu","pause","dead"]: activate(focus_key if focus_key!="" else front.highlight,false)
 		elif g.mode in ["craft","build"] and zones.has("make_"+pack.recipe): activate("make_"+pack.recipe,false)
+		elif g.mode=="rest": g.action("nap")
 		elif g.mode=="bag" and not g.bag.slots[focus_slot].is_empty(): g.action("use")
 		return true
 	if key not in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT]: return false

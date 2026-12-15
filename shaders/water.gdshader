@@ -6,7 +6,18 @@ uniform sampler2D mineral : filter_linear_mipmap, repeat_enable;
 uniform sampler2D loam : filter_linear_mipmap, repeat_enable;
 uniform sampler2D mirror_image : filter_linear, repeat_disable;
 uniform float reflectance=0.0;
+uniform vec4 wake0;
+uniform vec4 wake1;
+uniform vec4 wake2;
 varying vec3 pos;
+vec2 rings(vec2 p,vec4 wake) {
+	if(wake.w<.5) return vec2(0.);
+	vec2 offset=p-wake.xy;
+	float radius=length(offset);
+	float edge=radius-.09-wake.z*1.39;
+	float fade=(1.-smoothstep(.0,.29,abs(edge)))*(1.-smoothstep(.15,1.92,wake.z));
+	return offset/max(radius,.01)*sin(edge*37.)*fade*.13;
+}
 void vertex(){
 	float chop = sin(VERTEX.x*1.18+VERTEX.z*.62+TIME*1.7)+.68*sin(VERTEX.z*1.23-TIME*.96);
 	VERTEX.y += .009*chop*smoothstep(.02,.31,UV.x)*(1.+pamir_weather.y);
@@ -25,6 +36,7 @@ void fragment(){
 	vec2 wrinkle=vec2(waves.r+chop.g,waves.a+chop.r)-1.;
 	float distance_fade=1.-smoothstep(14.,89.,length(CAMERA_POSITION_WORLD-pos));
 	vec2 slope=wrinkle*(.052+.031*pamir_weather.y)*(.36+.64*distance_fade);
+	slope+=rings(p,wake0)+rings(p,wake1)+rings(p,wake2);
 	vec3 n=normalize(vec3(slope.x,1.,slope.y));
 	float depth=max(0.,UV.x+pos.y);
 	float rim=pow(1.-max(dot(v,n),0.),3.2);

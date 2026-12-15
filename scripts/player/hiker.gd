@@ -49,7 +49,7 @@ func _input(e: InputEvent) -> void:
 
 func _physics_process(dt: float) -> void:
 	if not active: return
-	crouching=Input.is_key_pressed(KEY_CTRL)
+	crouching=Input.is_key_pressed(KEY_CTRL) and position.y>-.65
 	var h := 1.18 if crouching else 1.8
 	if h>capsule.height and test_move(global_transform,Vector3.UP*.62):
 		crouching=true
@@ -58,9 +58,9 @@ func _physics_process(dt: float) -> void:
 		capsule.height=h
 		hit.position.y=h*.5
 	var dir := basis*Vector3(int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A)),0,int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W))).normalized()
-	running=can_run and Input.is_key_pressed(KEY_SHIFT) and not crouching and dir!=Vector3.ZERO
+	running=can_run and position.y>-.29 and Input.is_key_pressed(KEY_SHIFT) and not crouching and dir!=Vector3.ZERO
 	var speed := 2.1 if crouching else (7.6 if running else 4.4)
-	if position.y<.0: speed*=.58
+	if position.y<.0: speed*=B.deep_speed if position.y<B.deep_water else B.wade_speed
 	var on_ground := is_on_floor()
 	var accel := 31. if on_ground else 13.
 	velocity.x=move_toward(velocity.x,dir.x*speed,dt*accel)
@@ -96,6 +96,8 @@ func camera_motion(h: float,dt: float) -> void:
 	resting+=dt
 	view_offset=(sin(phase*2.)*.024*motion+sin(resting*1.6)*.003-landing) if bob else 0.
 	eye.position.y=lerpf(eye.position.y,h-.19+view_offset,rate)
+	# The deepest ford is 1.6 m. Keep the head above the moving waterline.
+	if position.y<-.65: eye.position.y=maxf(eye.position.y,-position.y+.259+.022*sin(resting*2.42))
 	eye.position.x=sin(phase)*.019*motion if bob else 0.
 	eye.rotation.z=sin(phase)*.0053*motion if bob else 0.
 	eye.fov=lerpf(eye.fov,rest_fov+(3.5 if bob and running else 0.),1.-exp(-dt*5.))
