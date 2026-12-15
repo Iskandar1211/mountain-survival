@@ -1,0 +1,13 @@
+{
+ "axe":{"stick":2,"stone":2},
+ "pick":{"stick":2,"stone":3},
+ "hammer":{"stick":1,"stone":2},
+ "torch":{"stick":1,"grass":2},
+ "fire":{"wood":2,"stone":3},
+ "rope":{"grass":2},
+ "wall":{"wood":2},
+ "floor":{"wood":2},
+ "roof":{"wood":2},
+ "door":{"wood":1,"rope":1},
+ "shelter":{"wood":4,"rope":1}
+}
