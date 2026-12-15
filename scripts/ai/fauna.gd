@@ -78,7 +78,7 @@ func tick(g: Node,dt: float) -> void:
 			state=State.ATTACK if dist<1.75 else State.CHASE
 			if state==State.ATTACK and cooldown<=0:
 				g.vitals.hp-=g.vitals.B.wolf_damage if species==2 else g.vitals.B.bear_damage
-				g.sound.play("animal",position)
+				g.sound.play("bear" if species==3 else "snarl",position)
 				cooldown=g.vitals.B.attack_interval
 		wait=1.2
 	elif state==State.CHASE or state==State.ATTACK:
@@ -91,7 +91,7 @@ func tick(g: Node,dt: float) -> void:
 		state=State.WANDER if rng.randf()>0.33 else State.IDLE
 		wait=rng.randf_range(1,5)
 		heading=Vector3.FORWARD.rotated(Vector3.UP,rng.randf_range(0,TAU))
-		if rng.randf()<0.1: g.sound.play("animal",position)
+		if rng.randf()<0.1: g.sound.play(["hare","stag","wolf","bear"][species],position)
 	var speed := 0.
 	match state:
 		State.WANDER: speed=.72 if species==0 else 1.03

@@ -13,16 +13,17 @@ func build(field: Field) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
-	# The entire basin is between x=-30 and x=31 including the tributary.
+	# Include both the original river and the wandering tributaries.
 	for z in range(-256,256,2):
-		for x in range(-34,34,2):
+		for x in range(-50,54,2):
 			var a := field.corner(x,z)
 			var b := field.corner(x+2,z)
 			var c := field.corner(x+2,z+2)
 			var d := field.corner(x,z+2)
 			if minf(minf(a.y,b.y),minf(c.y,d.y))>0.07: continue
+			var stream: float=(get_parent().river(z+1.0)-get_parent().river(z-1.0))*.5
 			for v: Vector3 in [a,b,c,a,c,d]:
-				st.set_uv(Vector2(-v.y,0.))
+				st.set_uv(Vector2(-v.y,stream))
 				st.add_vertex(Vector3(v.x,0,v.z))
 	st.index()
 	mesh=st.commit()

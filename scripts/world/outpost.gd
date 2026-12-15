@@ -72,7 +72,7 @@ static func frame(g: G,rng: RandomNumberGenerator) -> void:
 	# Old broken fence posts on either side of the approach.
 	for x: float in [-2.72,-1.83,1.97,2.88]:
 		var h := rng.randf_range(.29,.88)
-		g.tube(Vector3(x,-1.18,3.),Vector3(x+.14,h+.24,3.),.069,.078,BURNT,G.BARK,7,true)
+		g.tube(Vector3(x,-3.65,3.),Vector3(x+.14,h+.24,3.),.069,.078,BURNT,G.BARK,7,true)
 		if absf(x)>2.: g.box(Vector3(signf(x)*2.41,h-.18,3.02),Vector3(1.27,.114,.072),LIGHT,G.WOOD,Basis(Vector3.BACK,.32*x))
 
 static func roof(g: G,rng: RandomNumberGenerator) -> void:
@@ -118,7 +118,7 @@ static func details(g: G) -> void:
 		g.quad(mid,end,end+down,mid+down,shade,G.CLOTH,Vector3.BACK)
 	for i in 4:
 		var r := Basis(Vector3.BACK,.33-.025*i)
-		g.box(Vector3(-1.87+i*.14,.667,2.481),Vector3(.153,2.283,.056),LIGHT.darkened(.03*i),G.WOOD,r)
+		g.box(Vector3(-1.53+i*.14,-.24,2.481),Vector3(.153,4.54,.056),LIGHT.darkened(.03*i),G.WOOD,r)
 	g.box(Vector3(-1.724,.793,2.516),Vector3(.724,.1,.063),BURNT,G.WOOD,Basis(Vector3.BACK,.33))
 	for j in 2:
 		g.box(Vector3(-.724,.95+j*.56,-1.81),Vector3(2.43,.07,.527),BURNT,G.WOOD)

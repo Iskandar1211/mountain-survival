@@ -5,6 +5,7 @@ var sun := DirectionalLight3D.new()
 var sky_mat := ShaderMaterial.new()
 var rain := CPUParticles3D.new()
 var drops := ShaderMaterial.new()
+var day := 1
 var hour := 15.0
 var weather := 0
 var air := 14.0
@@ -62,7 +63,9 @@ func _ready() -> void:
 	rain.emitting=false
 
 func tick(dt: float,p: Vector3,covered: bool) -> void:
-	hour=fposmod(hour+24*dt/B.day_seconds,24)
+	var time := hour+24*dt/B.day_seconds
+	day+=floori(time/24.)
+	hour=fposmod(time,24)
 	next-=dt
 	if next<=0:
 		weather=rng.randi_range(0,6)
@@ -71,6 +74,18 @@ func tick(dt: float,p: Vector3,covered: bool) -> void:
 	illuminate()
 	air=B.night_air+daylight*B.daytime_gain-p.y*B.altitude_chill-B.weather.values()[weather]-(B.wet_chill if p.y<0 else 0)
 	precipitation(p,covered)
+
+func snapshot() -> Array:
+	return [cloud,wind,mist,wetness,snow_pack]
+
+func restore(values: Array) -> void:
+	cloud=values[0]
+	wind=values[1]
+	mist=values[2]
+	wetness=values[3]
+	snow_pack=values[4]
+	visual_weather=weather
+	illuminate()
 
 func weather_front(dt: float) -> void:
 	var snowy := weather in [3,6]

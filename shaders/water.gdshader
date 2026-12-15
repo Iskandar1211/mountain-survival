@@ -18,7 +18,7 @@ void fragment(){
 	float daylight=pamir_weather.w;
 	float time=TIME*(1.+.47*pamir_weather.y);
 	float river=smoothstep(20.,31.,length(p+vec2(4.,68.)));
-	vec2 flow=vec2(.28*cos(p.y*.036),1.)*time*(.071+.19*river);
+	vec2 flow=normalize(vec2(UV.y,1.))*time*(.071+.19*river);
 	vec2 a=p+flow;
 	vec4 waves=texture(mineral,a*.054+vec2(.0,.007)*time);
 	vec4 chop=texture(mineral,(p-flow*.61)*vec2(.13,.28)+waves.r*.03);

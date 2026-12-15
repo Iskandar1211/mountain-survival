@@ -143,7 +143,7 @@ func place(g: Node) -> void:
 		if g.bag.slots[i].get("id")==choice:
 			g.bag.take(i)
 			spawn([choice,ghost.position,ghost.rotation.y,false])
-			g.sound.play("tree",ghost.position)
+			g.sound.play("place",ghost.position)
 			g.notify("Установлено · "+g.bag.items[choice].title)
 			select("")
 			g.gather.aim(g)
@@ -212,8 +212,12 @@ func interact(obj: Node3D,g: Node,tool: bool) -> void:
 				return
 			if not d[3]: d[4]=1. if local.z>=0. else -1.
 		d[3]=not d[3]
-		if d[0]=="fire": obj.get_node("Flame").visible=d[3]
-		else: toggle_door(obj,d)
+		if d[0]=="fire":
+			obj.get_node("Flame").visible=d[3]
+			g.sound.play("strike",obj.position,-1. if d[3] else -6.)
+		else:
+			toggle_door(obj,d)
+			g.sound.play("hinge",obj.position)
 
 func tick(g: Node,dt:=0.) -> void:
 	heat=false

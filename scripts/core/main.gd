@@ -15,6 +15,10 @@ var camp: Camp
 var gather: Gather
 var vitals: Life
 var bag: Bag
+const Bearing = preload("res://scripts/world/bearing.gd")
+var bearing := Bearing.new()
+var panorama_time := 0.
+var vista := Vector3.ZERO
 var sound := preload("res://scripts/audio/sound.gd").new()
 var ui := preload("res://scripts/ui/interface.gd").new()
 var store := preload("res://scripts/save/store.gd").new()
@@ -26,14 +30,22 @@ var autosave := 0.0
 const Equipment = preload("res://scripts/player/equipment.gd")
 var held_model: Equipment
 var torch: OmniLight3D
-var options := {"Разрешение":["1280×720","1440×900","1920×1080"],"Полный экран":[false,true],"Графика":["Высокая","Средняя","Низкая"],"Тени":["Средние","Выкл","Высокие"],"Дальность":[390,260,180],"VSync":[true,false],"Звук":[80,100,0,20,40,60],"Мышь":[2.0,2.5,3.0,4.0,1.0,1.5],"Качание камеры":[true,false],"FPS":[false,true]}
+var options := {
+	"Разрешение":["1280×720","1440×900","1920×1080","2048×1280"],
+	"Полный экран":[false,true],"Графика":["Высокая","Средняя","Низкая"],
+	"Тени":["Средние","Выкл","Высокие"],"Дальность":[390,260,180],"VSync":[true,false],
+	"Звук":[80,90,100,0,10,20,30,40,50,60,70],"Мышь":[2.0,2.5,3.0,4.0,1.0,1.5],
+	"Поле зрения":[68,72,76,82,88,60,64],"Качание камеры":[true,false],
+	"Подсказки":[true,false],"FPS":[false,true]}
 var settings: Dictionary={}
 var live := false
 var benchmark := OS.get_cmdline_user_args().has("--benchmark-valley")
 var testing := benchmark or OS.get_cmdline_user_args().has("--test")
 
 func _ready() -> void:
-	if testing: store.path="user://test-slot.dat"
+	if testing:
+		store.path="user://test-slot-03.dat"
+		store.legacy_path=""
 	has_save=not store.read().is_empty()
 	var cfg := ConfigFile.new()
 	if not testing and FileAccess.file_exists("user://prefs.cfg"): cfg.load("user://prefs.cfg")
@@ -43,15 +55,34 @@ func _ready() -> void:
 	add_child(sound)
 	start(731,{})
 	live=false
-	player.position=world.point(4,6)+Vector3.UP*6.4
-	player.rotation.y=-0.12
-	player.eye.rotation.x=-0.08
-	set_mode("menu")
+	panorama()
 	add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.g=self
 	get_tree().auto_accept_quit=false
 	if benchmark: measure.call_deferred()
+
+func panorama() -> void:
+	live=false
+	set_mode("menu")
+	panorama_time=0.
+	vista=world.point(4,6)+Vector3.UP*6.27
+	held_model.visible=false
+	torch.visible=false
+	sky.hour=15.42
+	sky.weather=0
+	sky.next=90
+	sky.tick(0.,vista,false)
+	_process(0.)
+
+func _process(dt: float) -> void:
+	if mode!="menu" and not (mode=="settings" and previous=="menu"): return
+	panorama_time+=dt
+	player.position=vista+Vector3(1.83*sin(panorama_time*.062),.17*sin(panorama_time*.09),0.)
+	player.rotation.y=-.026+.036*sin(panorama_time*.052)
+	player.eye.rotation=Vector3(-.067+.009*sin(panorama_time*.079),0,0)
+	player.eye.position=Vector3.UP*1.61
+	player.eye.fov=67.
 
 func start(seed_value: int,data: Dictionary) -> void:
 	for node: Node in [world,player,camp,sky]:
@@ -64,11 +95,14 @@ func start(seed_value: int,data: Dictionary) -> void:
 	camp=Camp.new()
 	sky=Climate.new()
 	gather=Gather.new()
+	bearing=Bearing.new()
+	bearing.restore(data)
 	vitals=Life.new()
 	bag=Bag.new()
 	for node: Node in [world,player,camp,sky]: add_child(node)
 	world.generate(key,data.get("removed",{}),data.get("groves",data.is_empty()))
 	camp.soil=world.soil
+	world.sites.restore(data)
 	sky.rng.seed=key
 	wildlife.clear()
 	for i in 8:
@@ -85,7 +119,7 @@ func start(seed_value: int,data: Dictionary) -> void:
 	player.rotation.y=-.203
 	player.eye.rotation.x=-.068
 	player.impact.connect(func(damage: float) -> void: vitals.hp-=damage)
-	player.step.connect(func() -> void: sound.play("splash" if player.position.y<0.1 else "step",player.position))
+	player.step.connect(func() -> void: sound.step(self))
 	held_model=Equipment.new()
 	player.eye.add_child(held_model)
 	player.turned.connect(held_model.look_delta)
@@ -107,20 +141,30 @@ func start(seed_value: int,data: Dictionary) -> void:
 		for stat: String in ["hp","hunger","water","stamina","temp"]:
 			vitals.set(stat,data.stats[i])
 			i+=1
+		vitals.winded=data.get("winded",vitals.stamina<1.)
+		player.can_run=not vitals.winded
 		for d: Array in data.camp: camp.spawn(d)
 		gather.damage=data.get("damage",{})
 		gather.drops=data.drops
 		for id: int in gather.drops:
 			gather.serial=maxi(id,gather.serial)
 			world.resource(id,gather.drops[id][0],gather.drops[id][1],1)
+		sky.day=data.get("day",1)
 		sky.hour=data.time[0]
 		sky.weather=data.time[1]
 		sky.next=data.time[2]
 		sky.rng.state=data.time[3]
-	sky.tick(0,player.position,false)
+	bearing.update(self)
+	camp.tick(self)
+	sky.tick(0,player.position,camp.sheltered)
+	if data.has("front"): sky.restore(data.front)
 	apply_settings()
+	player.eye.fov=player.rest_fov
 	live=true
 	autosave=0
+	ui.hud=preload("res://scripts/ui/hud.gd").new()
+	ui.pack.recipe="axe"
+	ui.hidden_hud=false
 	ui.focus_slot=0
 	ui.timer=0
 	set_mode("play")
@@ -128,6 +172,7 @@ func start(seed_value: int,data: Dictionary) -> void:
 func apply_settings() -> void:
 	player.sensitivity=settings["Мышь"]*0.001
 	player.bob=settings["Качание камеры"]
+	player.rest_fov=settings["Поле зрения"]
 	player.eye.far=1260
 	world.set_distance(settings["Дальность"])
 	var quality := ["Низкая","Средняя","Высокая"].find(settings["Графика"])
@@ -149,7 +194,19 @@ func save_game() -> bool:
 	var v := vitals
 	var creatures: Array[Array]=[]
 	for animal in wildlife: creatures.append(animal.snapshot())
-	var ok := store.write({"seed":key,"wildlife":creatures,"groves":world.extended,"pos":player.position,"angles":Vector2(player.rotation.y,player.eye.rotation.x),"stats":[v.hp,v.hunger,v.water,v.stamina,v.temp],"slots":bag.slots,"selected":bag.selected,"camp":camp.records.values(),"removed":world.removed,"damage":gather.damage,"drops":gather.drops,"time":[sky.hour,sky.weather,sky.next,sky.rng.state]})
+	var data := {
+		"seed":key, "groves":world.extended, "day":sky.day,
+		"front":sky.snapshot(), "winded":v.winded,
+		"pos":player.position, "angles":Vector2(player.rotation.y,player.eye.rotation.x),
+		"stats":[v.hp,v.hunger,v.water,v.stamina,v.temp],
+		"slots":bag.slots, "selected":bag.selected,
+		"camp":camp.records.values(), "removed":world.removed,
+		"damage":gather.damage, "drops":gather.drops, "wildlife":creatures,
+		"discovered":world.sites.discovered, "searched":world.sites.searched,
+		"time":[sky.hour,sky.weather,sky.next,sky.rng.state]
+	}
+	if bearing.marked: data.marker=bearing.pin
+	var ok := store.write(data)
 	if ok: has_save=true
 	notify("Экспедиция сохранена" if ok else "Ошибка записи")
 	autosave=0
@@ -168,14 +225,15 @@ func set_mode(next: String) -> void:
 	mode=next
 	player.active=mode=="play"
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if player.active else Input.MOUSE_MODE_VISIBLE
-	ui.drag=-1
+	ui.change(mode)
+	sound.pause(mode!="play")
 	if not player.active:
 		camp.select("")
 		gather.cancel()
 		player.jump_buffer=0.
 
 func menu_rows() -> Dictionary:
-	if mode=="pause": return {"resume":"Вернуться","save":"Сохранить","settings":"Настройки","home":"Сохранить и выйти в меню"}
+	if mode=="pause": return {"resume":"Вернуться","save":"Сохранить","settings":"Настройки","help":"Управление","home":"Сохранить и выйти в меню"}
 	if mode=="dead": return {"new":"Новая игра","home":"Главное меню"}
 	return {"new":"Новая игра","continue":"Продолжить","settings":"Настройки","exit":"Выйти"}
 
@@ -184,33 +242,45 @@ func action(id: String) -> void:
 		"new": start(randi_range(1,2147483646),{})
 		"continue":
 			var data := store.read()
-			if not data.is_empty(): start(data.seed,data)
-			else: notify("Не удалось прочесть сохранение")
+			if not data.is_empty():
+				start(data.seed,data)
+				if store.recovered: notify("Экспедиция восстановлена из копии")
+				elif store.migrated: notify("Экспедиция 0.2 перенесена · старый слот сохранён")
+			else:
+				panorama()
+				has_save=false
+				notify("Не удалось прочесть сохранение")
 		"exit": shutdown()
 		"resume": set_mode("play")
-		"settings":
+		"settings","help":
 			previous=mode
-			set_mode("settings")
-		"back": set_mode(previous if mode=="settings" else "play")
+			set_mode(id)
+		"back": set_mode(previous if mode in ["settings","help"] else "play")
 		"save": save_game()
 		"home":
-			if not live or save_game():
-				live=false
-				set_mode("menu")
+			if not live or save_game(): panorama()
 		"use": use_item(ui.focus_slot)
 		"drop": gather.drop(self,ui.focus_slot)
 		_:
 			if id.begins_with("make_"):
 				var kind := id.substr(5)
+				if not bag.recipes.has(kind): return
 				if mode=="craft":
-					notify("Создано · "+bag.items[kind].title if bag.craft(kind) else "Нет материалов или места")
-				else:
+					if bag.craft(kind):
+						notify("Создано · "+bag.items[kind].title)
+						sound.play("craft",player.position)
+					else: notify("Нет материалов или места")
+				elif mode=="build" and kind in Bag.BUILD:
+					if bag.count(kind)==0 and not bag.craft(kind):
+						notify("Нет материалов или места")
+						return
 					set_mode("play")
 					camp.select(kind)
-			elif id.begins_with("opt_"):
-				var opt := id.substr(4)
+			elif id.begins_with("opt_") or id.begins_with("prev_"):
+				var sign_step := -1 if id.begins_with("prev_") else 1
+				var opt := id.substr(5 if sign_step<0 else 4)
 				var list: Array=options[opt]
-				settings[opt]=list[(list.find(settings[opt])+1)%list.size()]
+				settings[opt]=list[posmod(list.find(settings[opt])+sign_step,list.size())]
 				apply_settings()
 				var cfg := ConfigFile.new()
 				for k: String in settings: cfg.set_value("game",k,settings[k])
@@ -221,7 +291,7 @@ func use_item(i: int) -> void:
 	if vitals.eat(id):
 		if mode=="play": held_model.use_food=1.
 		bag.take(i)
-		sound.play("pickup",player.position)
+		sound.play("drink" if id=="water" else "eat",player.position)
 	elif id in Bag.BUILD:
 		set_mode("play")
 		camp.select(id)
@@ -235,15 +305,22 @@ func use_item(i: int) -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		var k: int=e.physical_keycode if e.physical_keycode else e.keycode
+		if mode=="loading": return
+		if ui.navigation(k): return
+		if k==KEY_F1 and mode in ["play","pause","help"]:
+			action("back" if mode=="help" else "help")
+			return
 		if k==KEY_ESCAPE:
-			if mode=="play": set_mode("pause")
+			if mode=="play" and camp.choice!="": camp.select("")
+			elif mode=="play": set_mode("pause")
 			elif mode not in ["menu","dead"]: action("back")
 			return
-		var tabs := {KEY_I:"bag",KEY_TAB:"bag",KEY_C:"craft",KEY_B:"build"}
-		if tabs.has(k) and mode in ["play","bag","craft","build"]:
+		var tabs := {KEY_I:"bag",KEY_TAB:"bag",KEY_C:"craft",KEY_B:"build",KEY_M:"map"}
+		if tabs.has(k) and mode in ["play","bag","craft","build","map"]:
 			set_mode("play" if mode==tabs[k] else tabs[k])
 			return
 		if mode!="play": return
+		if k==KEY_H: ui.hidden_hud=not ui.hidden_hud
 		if k>=KEY_1 and k<=KEY_9: bag.selected=k-KEY_1
 		if k==KEY_E:
 			gather.aim(self)
@@ -267,8 +344,8 @@ func _physics_process(dt: float) -> void:
 	var p := player.position
 	world.soil.refresh()
 	camp.tick(self,dt)
-	for refuge: Node3D in get_tree().get_nodes_in_group("refuge"):
-		if refuge.position.distance_to(p)<2: camp.sheltered=true
+	world.sites.visit(self)
+	bearing.update(self)
 	for animal in wildlife: animal.tick(self,dt)
 	sky.tick(dt,p,camp.sheltered)
 	vitals.tick(dt,player.running,sky.air,camp.heat,camp.sheltered)
@@ -276,7 +353,7 @@ func _physics_process(dt: float) -> void:
 	held_model.update_item(bag.held(),dt,player.view_offset)
 	torch.visible=bag.held()=="torch"
 	if torch.visible: torch.light_energy=2.82+.21*sin(Time.get_ticks_msec()*.021)
-	sound.tick(self)
+	sound.tick(self,dt)
 	if camp.choice=="":
 		if Engine.get_physics_frames()%2==0: gather.aim(self)
 		gather.tick(self,dt)

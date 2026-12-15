@@ -13,9 +13,13 @@ run_test() {
     printf '%s\n' "$output" | grep -Eq 'PASS |Floor true' || exit 1
 }
 run_test core
+run_test audio
 run_test ground
 run_test loop
 run_test extra
 run_test camp
+run_test explore
+run_test navigation
+run_test compatibility
 run_test restart --write
 run_test restart

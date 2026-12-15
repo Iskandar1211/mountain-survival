@@ -40,8 +40,8 @@ func build(site: Node3D,variant: int) -> void:
 			for i in 11:
 				var x := rng.randf_range(2.65,5.)*side
 				var h := rng.randf_range(.32,1.63)
-				var at := Vector3(x,-.21,rng.randf_range(-3.,3.5))
-				var span := Vector3(minf(absf(x)-1.81,h*.85),h*1.14,h)
+				var at := Vector3(x,-.64,rng.randf_range(-2.9,2.97))
+				var span := Vector3(minf(absf(x)-1.81,h*.85),h*1.24+.52,h)
 				Stone.stone(g,rng,at,span,SLATE.lerp(GRANITE,rng.randf()),6)
 		g.finish(key)
 	var model := G.put(site,G.cache[key])

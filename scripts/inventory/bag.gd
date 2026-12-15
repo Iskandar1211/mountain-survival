@@ -55,6 +55,19 @@ func add(id: String,n := 1) -> bool:
 	slots=before
 	return false
 
+# A full backpack must never consume part of a supply cache.
+func add_all(bundle: Dictionary) -> bool:
+	var before := slots.duplicate(true)
+	set_block_signals(true)
+	for id: String in bundle:
+		if not add(id,bundle[id]):
+			slots=before
+			set_block_signals(false)
+			return false
+	set_block_signals(false)
+	changed.emit()
+	return true
+
 func take(i: int,n := 1) -> void:
 	slots[i].n-=n
 	if slots[i].n<=0: slots[i]={}

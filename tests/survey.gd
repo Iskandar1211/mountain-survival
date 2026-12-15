@@ -27,6 +27,7 @@ func _initialize() -> void:
 			new_seed=int(arg.trim_prefix("--seed="))
 	if new_seed!=game.key: game.start(new_seed,{})
 	game.set_mode("play")
+	game.held_model.visible=true
 	game.player.active=false
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	if args.has("--medium"):
@@ -44,6 +45,15 @@ func _initialize() -> void:
 	await view_at("ground",0,0,0,-31,14.5)
 	await view_at("woods",-9,8,119,-4,16.2)
 	await view_at("ruin",-19,-21,17,-2,15.9)
+	for i in 4:
+		var site := game.world.sites.places[i]
+		var pos := site.to_global(Vector3(-1.6,0,8.75 if i in [0,3] else 10.27))
+		var label: String=["lodge","grotto","grotto2","lodge2"][i]
+		await view_at(label,pos.x,pos.z,rad_to_deg(site.rotation.y)-10.,4. if i==0 else 10.,14.7)
+	if names.is_empty() or "chest" in names:
+		var site := game.world.sites.places[1]
+		var pos := site.to_global(Vector3(-.2,0,1.24))
+		await view_at("chest",pos.x,pos.z,rad_to_deg(site.rotation.y)-19.,-33.,14.7)
 	await view_at("atop",-180,38,-82,-18,14)
 	await view_at("sunset",0,0,44,3,17.5)
 	await view_at("twilight",0,0,-16,-6,18.3)
@@ -79,7 +89,47 @@ func _initialize() -> void:
 	await view_at("camp",2.9,3.14,12,-8,20)
 	game.held_model.update_item("",.4,0.)
 	await view_at("inside",.25,-1.91,27,-34,15)
+	if names.is_empty() or names.has("bag") or names.has("map") or names.has("craft") or names.has("panels"):
+		await panels()
 	game.shutdown()
+
+func panels() -> void:
+	game.ui.visible=true
+	game.sky.hour=15.4
+	game.sky.weather=0
+	game.player.position=game.world.point(0,0)
+	game.player.eye.rotation.x=-.09
+	game.player.rotation.y=-.203
+	game.sky.tick(0.,game.player.position,false)
+	game.held_model.update_item("axe",.42,0.)
+	game.bag=game.Bag.new()
+	var any_panels := names.has("panels")
+	if any_panels: names=PackedStringArray()
+	game.set_mode("bag")
+	await shot("empty")
+	for id: String in ["axe","wood","stick","stone","berry","mushroom","water","torch","fire","pick","grass","shelter","rope","floor","hammer"]:
+		game.bag.add(id,1 if id in ["fire","floor","shelter"] or game.bag.items[id].limit==1 else 3)
+	game.ui.focus_slot=0
+	await shot("bag")
+	game.ui.focus_slot=6
+	await shot("flask")
+	game.world.sites.discovered={0:true,2:true}
+	game.world.sites.searched={0:true}
+	game.bearing.mark(Vector2(54.,-148.))
+	game.bearing.update(game)
+	for mode: String in ["craft","build","map","settings","help","pause","dead"]:
+		if mode=="settings": game.previous="pause"
+		game.set_mode(mode)
+		await shot(mode)
+	game.set_mode("play")
+	game.held_model.visible=true
+	game.player.active=false
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	game.gather.aim(game)
+	await shot("trail")
+	game.camp.select("floor")
+	game.camp.preview(game)
+	await shot("preview")
 
 func view_at(id: String, x: float, z: float, yaw: float, pitch: float, hour: float, weather:=0) -> void:
 	if not names.is_empty() and id not in names: return

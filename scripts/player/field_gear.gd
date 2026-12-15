@@ -11,11 +11,11 @@ const TRIM := Color("23353a")
 const FLINT := Color("56616a")
 const HELD := ["axe","pick","hammer","torch","berry","water","mushroom","stick"]
 
-static func geometry(id: String) -> ArrayMesh:
-	var key := "gear_"+id
+static func geometry(id: String,with_hand:=true) -> ArrayMesh:
+	var key := ("gear_" if with_hand else "object_")+id
 	if G.cache.has(key): return G.cache[key]
 	var g := G.new()
-	glove(g)
+	if with_hand: glove(g)
 	match id:
 		"water": flask(g)
 		"mushroom","berry": snack(g,id)

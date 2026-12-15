@@ -33,6 +33,10 @@ func scan(g: Node) -> void:
 	var reach := 4.72 if hit.is_empty() else minf(4.72,origin.distance_to(hit.position)+.31)
 	var direct: Node3D
 	if not hit.is_empty(): direct=hit.collider.get_parent() as Node3D
+	if direct and direct.has_meta("cache_id"):
+		target=direct
+		prompt="Пустой тайник" if g.world.sites.searched.has(direct.get_meta("cache_id")) else "E   Взять припасы"
+		return
 	if direct and direct.name=="Hinge": direct=direct.get_parent() as Node3D
 	if direct and direct.has_meta("building") and not direct.is_queued_for_deletion():
 		target=direct
@@ -117,6 +121,9 @@ func collect(g: Node,tool: bool) -> void:
 	if not target:
 		if not tool and prompt!="": receive(g,"water",1)
 		return
+	if target.has_meta("cache_id"):
+		if not tool: g.world.sites.collect(target.get_meta("cache_id"),g)
+		return
 	if target.has_meta("building"):
 		g.camp.interact(target,g,tool)
 		return
@@ -149,7 +156,9 @@ func collect(g: Node,tool: bool) -> void:
 		damage.erase(id)
 		if drops.has(id): drops.erase(id)
 		else: g.world.removed[id]=true
-		if source=="tree": Effects.stump(g.world,target.position,target.rotation.y,target.scale.x)
+		if source=="tree":
+			g.sound.play("fallen",target.position)
+			Effects.stump(g.world,target.position,target.rotation.y,target.scale.x)
 		Effects.harvest(target,g.player,source)
 		target=null
 		prompt=""

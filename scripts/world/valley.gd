@@ -1,6 +1,7 @@
 extends Node3D
 const F = preload("res://scripts/world/forms.gd")
-const Alpine = preload("res://scripts/world/alpine.gd")
+const Sites = preload("res://scripts/world/sites.gd")
+var sites := Sites.new()
 const Effects = preload("res://scripts/world/harvest_fx.gd")
 const G = preload("res://scripts/world/geometry.gd")
 const Specimens = preload("res://scripts/world/specimens.gd")
@@ -8,6 +9,7 @@ const Pines = preload("res://scripts/world/conifers.gd")
 const Soil = preload("res://scripts/world/soil.gd")
 const Groves = preload("res://scripts/world/groves.gd")
 const LANDMARKS := [Vector2(-22,-29),Vector2(38,31),Vector2(-43,56),Vector2(51,-76)]
+var basin := preload("res://scripts/world/basin.gd").new()
 var groves := Groves.new()
 var extended := false
 var soil := Soil.new()
@@ -43,16 +45,23 @@ var removed: Dictionary = {}
 var ground := StandardMaterial3D.new()
 
 func river(z: float) -> float:
+	if extended: return basin.channel(z)
+	return legacy_river(z)
+
+func legacy_river(z: float) -> float:
 	return 15 + 12*sin(z*0.036)
 
 func height(x: float,z: float) -> float:
-	var d := minf(absf(x-river(z))-3.5,Vector2(x+4,z+68).length()-26)
+	var d := minf(absf(x-legacy_river(z))-3.5,Vector2(x+4,z+68).length()-26)
 	var n := noise.get_noise_2d(x,z)
 	var ridge := smoothstep(42,235,absf(x)+absf(z)*0.46)
 	return maxf(-1.6,minf(d*0.38,1.8 + n*2 + smoothstep(5,85,d)*(6+9*n)+ridge*(75+95*n+18*absf(sin(x*0.055+z*0.027)))))
 
-func point(x: float,z: float) -> Vector3:
+func historical(x: float,z: float) -> Vector3:
 	return Vector3(x,height(x,z),z)
+
+func point(x: float,z: float) -> Vector3:
+	return Vector3(x,surface(x,z),z)
 
 # Match the two actual terrain triangles at any fractional XZ coordinate.
 # The continuous generator still decides seed identity, including old saves.
@@ -83,7 +92,8 @@ func chunk(x: int,z: int) -> void:
 			triangle(st,a,b,c)
 			triangle(st,a,c,d)
 			cover.populate(a,c)
-			if a.y > 1 and a.y < 18 and rng.randf()<0.42:
+			var native_y := field.original[((i+256)>>1)+((j+256)>>1)*Field.N]
+			if native_y > 1 and native_y < 18 and rng.randf()<0.42:
 				for k in 5:
 					var t := Basis(Vector3.UP,rng.randf()*6).scaled(Vector3(0.16,rng.randf_range(0.2,0.56),0.16))
 					var offset := Vector2(rng.randf()-0.5,rng.randf()-0.5)*1.8
@@ -98,7 +108,17 @@ func chunk(x: int,z: int) -> void:
 	cover.finish_patch(self,patch,grass)
 
 func resource(id: int,kind: String,p: Vector3,s: float) -> void:
-	if id<Groves.FIRST and extended: groves.reserve(p)
+	if id<Groves.FIRST and extended:
+		# Follow new banks without consuming another number from the world RNG.
+		if absf(p.x)<58.:
+			if surface(p.x,p.z)<.47:
+				for k in range(1,22):
+					var candidate := p+Vector3.RIGHT.rotated(Vector3.UP,(id+k)*2.39996)*float(k)
+					if surface(candidate.x,candidate.z)>.65:
+						p=candidate
+						break
+			p.y=surface(p.x,p.z)
+		groves.reserve(p)
 	if removed.has(id):
 		if kind=="tree": Effects.stump(self,p,id*2.4,s)
 		return
@@ -122,12 +142,12 @@ func resource(id: int,kind: String,p: Vector3,s: float) -> void:
 			Groves.poplar(pivot,id%7)
 			obj.set_meta("species","Тополь")
 		else: Pines.spawn(pivot,id%10)
-		F.solid(obj,Vector3.UP*2,Vector3(0.51,5,0.51))
+		F.solid(obj,Vector3.UP*(2+pivot.position.y),Vector3(0.51,5,0.51))
 	else:
 		var model := G.put(pivot,Specimens.create(kind,id%9),210.0 if kind=="ore" else 46.0)
 		if kind=="ore":
 			model.layers=3
-			F.solid(obj,Vector3.UP*.16,Vector3(.86,.75,.86))
+			F.solid(obj,Vector3.UP*(.16+pivot.position.y),Vector3(.86,.75,.86))
 		elif kind in ["stick","wood"]:
 			var step := obj.basis.x*0.53
 			var lo := surface(p.x-step.x,p.z-step.z)
@@ -144,6 +164,7 @@ func generate(key: int,changes: Dictionary,expand_forest:=true) -> void:
 	noise.frequency = 0.019
 	removed = changes
 	ground.vertex_color_use_as_albedo = true
+	if extended: basin.configure(key)
 	field.bake(self)
 	cover.setup(field,key)
 	for x in range(-256,256,64):
@@ -151,7 +172,7 @@ func generate(key: int,changes: Dictionary,expand_forest:=true) -> void:
 	add_child(water)
 	water.build(field)
 	for i in 3400:
-		var p := point(rng.randf_range(-246,246),rng.randf_range(-246,246))
+		var p := historical(rng.randf_range(-246,246),rng.randf_range(-246,246))
 		if p.y < 1 or p.length()<10: continue
 		var kind: String = ["stick","wood","stone","berry","grass","mushroom"][i%6]
 		var s := rng.randf_range(0.77,1.4)
@@ -163,7 +184,7 @@ func generate(key: int,changes: Dictionary,expand_forest:=true) -> void:
 	for i in 90:
 		var a := i*2.4
 		var r := 2.4+i*0.34
-		var p := point(sin(a)*r,-cos(a)*r)
+		var p := historical(sin(a)*r,-cos(a)*r)
 		if p.y>0.6: resource(4000+i,["stick","stone","wood","berry","grass","mushroom","tree"][i%7],p,1)
 
 	if extended: groves.plant(self,key)
@@ -173,37 +194,13 @@ func generate(key: int,changes: Dictionary,expand_forest:=true) -> void:
 
 func landmarks() -> void:
 	for loc: Vector2 in LANDMARKS:
-		var center := point(loc.x,loc.y)
+		var center := historical(loc.x,loc.y)
 		for id: int in nodes.keys():
 			var obj: Node3D=nodes[id]
 			if id<10000 and obj.position.distance_to(center)<4.6:
 				obj.queue_free()
 				forget(id)
-		var ruin := Node3D.new()
-		add_child(ruin)
-		ruin.position=center
-		ruin.add_to_group("refuge")
-		soil.add(ruin.get_instance_id(),"refuge",center,0,1)
-		if loc.y>0:
-			for i in 3:
-				var v := Vector3((i-1)*3.4,0,0 if i!=1 else -3.2)
-				F.part(ruin,v,Vector3(4.2,8,6.8),Color("615b55"),"rock")
-				F.solid(ruin,v,Vector3(3.45,6.4,5.3))
-			F.part(ruin,Vector3(0,3.8,0),Vector3(9,3,7),Color("756960"),"rock")
-			F.solid(ruin,Vector3(0,3.3,0),Vector3(7,1.6,5))
-		else:
-			for i in 3:
-				var pos := Vector3((i-1)*2.4,1,-2.4 if i==1 else 0)
-				var size := Vector3(4.8,3.5,0.3) if i==1 else Vector3(0.3,3.5,4.8)
-				F.solid(ruin,pos,size)
-				for j in 11:
-					var beam := Vector3(size.x,0.29,size.z)
-					F.part(ruin,pos+Vector3.UP*(j-5)*0.31,beam,Color("794728").lightened(0.04*(j%3)))
-			for j in 9:
-				if j==3: continue
-				F.part(ruin,Vector3((j-4)*0.58,2.85,0),Vector3(0.55,0.17,5.4),Color("61432f"))
-			F.solid(ruin,Vector3.UP*2.85,Vector3(5,0.17,5))
-
+		sites.add(self,center)
 
 func set_distance(meters: float) -> void:
 	# The horizon acts like a skybox. Cull trees and boulders, never the sky.
