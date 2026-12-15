@@ -11,7 +11,11 @@ var bob := true
 var phase := 0.
 var running := false
 var can_run := true
-var active := false
+var recaptured := 0
+var active := false:
+	set(value):
+		if value and not active: recaptured=Engine.get_process_frames()
+		active=value
 var motion := 0.
 var landing := 0.
 var view_offset := 0.
@@ -42,6 +46,9 @@ func _input(e: InputEvent) -> void:
 		jump_buffer=.13
 	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		var relative: Vector2=e.screen_relative if e.screen_relative!=Vector2.ZERO else e.relative
+		# Ignore a large cursor warp during the transition from a menu to
+		# captured input. Normal movement is accepted from the first frame.
+		if Engine.get_process_frames()<=recaptured+2 and relative.length()>190.: return
 		var change := relative*sensitivity
 		rotate_y(-change.x)
 		eye.rotation.x=clampf(eye.rotation.x-change.y,-1.52,1.52)

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Geometry around the right-hand grip, in metres. The sleeve exits the frame
-## toward the player. All small surfaces are batched into a single gear mesh.
+## toward the player. The gauntlet rotates independently of the sleeve.
 const G = preload("res://scripts/world/geometry.gd")
 const OAK := Color("95613b")
 const BINDING := Color("c09b67")
@@ -38,12 +38,13 @@ static func geometry(id: String,with_hand:=true) -> ArrayMesh:
 				lashing(g,id)
 	return g.finish(key)
 
-static func glove(g: G) -> void:
-	var wrist := Vector3(.069,-.033,.048)
-	var elbow := Vector3(.276,-.149,.286)
-	var dir := (elbow-wrist).normalized()
-	var side := dir.cross(Vector3.UP).normalized()
-	var up := side.cross(dir).normalized()
+static func sleeve() -> ArrayMesh:
+	if G.cache.has("parka"): return G.cache.parka
+	var g := G.new()
+	var wrist := Vector3.ZERO
+	var elbow := Vector3.BACK*.57
+	var dir := Vector3.BACK
+	var up := Vector3.UP
 	g.tube(wrist,elbow,.046,.094,CANVAS,G.CLOTH,12)
 	for i in 4:
 		var base := wrist+dir*(.016+i*.034)
@@ -54,6 +55,9 @@ static func glove(g: G) -> void:
 	g.tube(wrist+dir*.012,wrist+dir*.022,.061,.062,Color("cb874e"),G.CLOTH,14)
 	# A panel seam on the outside of the insulated sleeve.
 	g.tube(wrist+dir*.046+up*.066,elbow+up*.089,.0031,.003,Color("ec9650"),G.CLOTH,5)
+	return g.finish("parka")
+
+static func glove(g: G) -> void:
 	g.ellipsoid(Vector3(.047,-.006,.016),Vector3(.046,.065,.052),SOLE,G.CLOTH,10,6)
 	g.ellipsoid(Vector3(.047,.003,.036),Vector3(.04,.055,.038),LEATHER,G.CLOTH,10,6)
 	# Curved fingers overlap the handle and end at the palm.

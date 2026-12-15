@@ -9,6 +9,7 @@ var use_food := 0.0
 var sway := Vector2.ZERO
 var move := Vector2.ZERO
 var model: MeshInstance3D
+var sleeve: MeshInstance3D
 var flame_root := Node3D.new()
 
 func _ready() -> void:
@@ -18,6 +19,11 @@ func _ready() -> void:
 	model.material_override=surface
 	model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	model.visible=false
+	sleeve=G.put(self,Gear.sleeve())
+	sleeve.material_override=surface
+	sleeve.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sleeve.position=Vector3(.074,-.026,.032)
+	sleeve.visible=false
 	add_child(flame_root)
 	flame_root.visible=false
 	for i in 4:
@@ -36,6 +42,7 @@ func update_item(id: String,dt: float,bob: float) -> void:
 		equip=1.
 		swing=0.
 		model.visible=id in Gear.HELD
+		sleeve.visible=model.visible
 		if model.visible: model.mesh=Gear.geometry(id)
 		flame_root.visible=id=="torch"
 	move=move.lerp(Vector2.ZERO,1.-exp(-7.*dt))
@@ -43,12 +50,27 @@ func update_item(id: String,dt: float,bob: float) -> void:
 	swing=maxf(0,swing-dt*2.67)
 	equip=maxf(0,equip-dt*4.1)
 	use_food=maxf(0,use_food-dt*1.46)
-	var arc := sin(swing*PI)
+	var t := 1.-swing
+	var windup := smoothstep(0.,.127,t)*(1.-smoothstep(.127,.32,t))
+	var arc := smoothstep(.089,.354,t)*(1.-smoothstep(.46,1.,t))
+	var follow := sin(PI*clampf((t-.35)/.65,0.,1.))
 	var lift := sin(use_food*PI)
 	var smooth := smoothstep(0,1,equip)
 	var roll := sway.x*.095
 	var base := Vector3(.274,-.229,-.465)
 	if id in ["water","mushroom","berry"]: base+=Vector3(-.041,.026,.0)
-	position=(base+Vector3(-arc*.217-sway.x*.032,-smooth*.374+bob*.31-arc*.03+sway.y*.021,-arc*.093)
-		+Vector3(-.143,.189,.186)*lift)*scale.x
-	rotation=Vector3(-.18-arc*1.19-smooth*.72+sway.y*.089+lift*.76,-.4+roll,.09+roll+arc*.44+lift*.44)
+	var reach := .166
+	if id=="pick": reach=.128
+	if id=="hammer": reach=.208
+	var strike := Vector3(-reach,.126,-.149)*arc+Vector3(.071,.074,.056)*windup
+	strike+=Vector3(.022,-.088,-.023)*follow
+	var drift := Vector3(-sway.x*.032,-smooth*.374+bob*.31+sway.y*.021,0.)
+	var pose := base+drift+strike+Vector3(-.143,.189,.186)*lift
+	position=pose*scale.x
+	rotation=Vector3(-.18-arc*.946+windup*.45-follow*.22-smooth*.72+sway.y*.089+lift*.76,
+		-.4+roll+arc*.093,.09+roll+windup*.17-arc*.035+lift*.44)
+	# The cuff follows the hand. Aim the upper end toward an off-screen elbow
+	# in eye coordinates so the forearm never rotates through the sky.
+	var elbow := Vector3(.507,-.525,-.231)+Vector3(.052,-.038,.08)*follow
+	var arm := Basis.from_euler(rotation).inverse()*(elbow-pose)-sleeve.position
+	sleeve.basis=Basis.looking_at(-arm.normalized(),Vector3.UP)

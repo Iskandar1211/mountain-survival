@@ -19,6 +19,9 @@ func _initialize() -> void:
 	game.set_physics_process(false)
 	game.player.active = false
 	AudioServer.set_bus_mute(0, true)
+	if args.has("--large"):
+		game.settings["Разрешение"]="1920×1080"
+		game.apply_settings()
 	if args.has("--profile"): DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await shot("title")
 	var new_seed := 731

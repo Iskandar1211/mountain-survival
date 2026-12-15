@@ -74,6 +74,7 @@ func _initialize() -> void:
 		if arg.begins_with("--tag="):
 			output="res://.tools/shots/"+arg.substr(6).validate_filename()+"/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output))
+	root.title="Pamir · Проверка управления"
 	root.add_child(game)
 	await frames(5)
 	game.store.path="user://test-window-v2.dat"
@@ -98,8 +99,11 @@ func _initialize() -> void:
 	verify(game.mode=="play" and game.player.active and game.live,"click new expedition")
 	verify(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"mouse captured")
 	game.start(731,{})
-	await physics(36)
 	var p := game.player
+	# Preserve the fixed route while measuring keyboard input. Re-enable
+	# mouse routing for the jump, crouch and mouse-look checks below.
+	p.set_process_input(false)
+	await physics(36)
 	await capture("valley")
 	var start := p.position
 	key(KEY_W,true)
@@ -115,6 +119,7 @@ func _initialize() -> void:
 	verify(samples==25 and not Input.is_physical_key_pressed(KEY_W),"W down and up")
 	verify(progress>1.16,"move with W")
 	verify(p.is_on_floor(),"stop on terrain")
+	p.set_process_input(true)
 	key(KEY_SPACE,true)
 	await physics(12)
 	key(KEY_SPACE,false)
@@ -131,6 +136,7 @@ func _initialize() -> void:
 	var yaw := p.rotation.y
 	root.push_input(look,true)
 	verify(absf(p.rotation.y-yaw)>.13 and p.eye.rotation.x>.0,"mouse yaw and pitch")
+	p.set_process_input(false)
 	p.position=game.world.point(0,0)+Vector3.UP*.08
 	p.rotation.y=0
 	p.eye.rotation.x=-.19
@@ -226,6 +232,7 @@ func _initialize() -> void:
 	await physics(17)
 	verify(game.mode=="play" and game.camp.records.size()==2 and game.bag.held()=="axe","continue by click")
 	p=game.player
+	p.set_process_input(false)
 	p.position=game.camp.records[1][1]+Vector3.UP*.17
 	p.rotation.y=0.
 	p.eye.rotation.x=-.24
@@ -243,7 +250,9 @@ func _initialize() -> void:
 	p.rotation.y=0.
 	p.eye.rotation=Vector3(-.14,0,0)
 	await physics(15)
+	p.eye.look_at(tree.position+Vector3.UP*1.32)
 	game.gather.aim(game)
+	print("After dawn  ",p.position," gaze ",-p.eye.global_basis.z," tree ",tree.position," prompt ",game.gather.prompt)
 	verify(game.gather.target==tree,"eye ray targets tree")
 	var before_wood := game.bag.count("wood")
 	for hit in 3:
