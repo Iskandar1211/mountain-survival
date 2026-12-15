@@ -8,18 +8,17 @@ const Specimens = preload("res://scripts/world/specimens.gd")
 const Pines = preload("res://scripts/world/conifers.gd")
 const Soil = preload("res://scripts/world/soil.gd")
 const Groves = preload("res://scripts/world/groves.gd")
-const LANDMARKS := [Vector2(-22,-29),Vector2(38,31),Vector2(-43,56),Vector2(51,-76)]
-var basin := preload("res://scripts/world/basin.gd").new()
+const Field = preload("res://scripts/world/height_field.gd")
+const LANDMARKS := Field.LANDMARKS
 var groves := Groves.new()
 var extended := false
 var soil := Soil.new()
-const Field = preload("res://scripts/world/height_field.gd")
 const Cover = preload("res://scripts/world/ground_cover.gd")
 var field := Field.new()
 var cover := Cover.new()
 var airspace := preload("res://scripts/world/airspace.gd").new()
 var water := preload("res://scripts/world/water.gd").new()
-var noise := FastNoiseLite.new()
+var noise := field.noise
 var rng := RandomNumberGenerator.new()
 var nodes: Dictionary = {}
 var cells: Dictionary = {}
@@ -43,20 +42,12 @@ func forget(id: int) -> void:
 	soil.remove(id)
 
 var removed: Dictionary = {}
-var ground := StandardMaterial3D.new()
 
 func river(z: float) -> float:
-	if extended: return basin.channel(z)
-	return legacy_river(z)
-
-func legacy_river(z: float) -> float:
-	return 15 + 12*sin(z*0.036)
+	return field.basin.channel(z) if extended else Field.legacy_river(z)
 
 func height(x: float,z: float) -> float:
-	var d := minf(absf(x-legacy_river(z))-3.5,Vector2(x+4,z+68).length()-26)
-	var n := noise.get_noise_2d(x,z)
-	var ridge := smoothstep(42,235,absf(x)+absf(z)*0.46)
-	return maxf(-1.6,minf(d*0.38,1.8 + n*2 + smoothstep(5,85,d)*(6+9*n)+ridge*(75+95*n+18*absf(sin(x*0.055+z*0.027)))))
+	return field.height(x,z)
 
 func historical(x: float,z: float) -> Vector3:
 	return Vector3(x,height(x,z),z)
@@ -161,12 +152,8 @@ func resource(id: int,kind: String,p: Vector3,s: float) -> void:
 func generate(key: int,changes: Dictionary,expand_forest:=true) -> void:
 	extended=expand_forest
 	rng.seed = key
-	noise.seed = key
-	noise.frequency = 0.019
 	removed = changes
-	ground.vertex_color_use_as_albedo = true
-	if extended: basin.configure(key)
-	field.bake(self)
+	field.bake(key,extended)
 	cover.setup(field,key)
 	for x in range(-256,256,64):
 		for z in range(-256,256,64): chunk(x,z)

@@ -19,7 +19,8 @@ static func tree(variant: int,detailed: bool) -> ArrayMesh:
 	rng.seed=8272+variant*314
 	var g := G.new()
 	var h := rng.randf_range(6.4,9.6)
-	var base := rng.randf_range(1.55,2.95)
+	# Give the trunk a visible cutting area below the lowest drooping bough.
+	var base := rng.randf_range(2.38,3.19)
 	var radius := rng.randf_range(1.45,2.02)
 	var lean := Vector3(rng.randf_range(-.4,.4),0,rng.randf_range(-.3,.3))
 	var tint := Color("224537").lerp(Color("456230"),rng.randf())

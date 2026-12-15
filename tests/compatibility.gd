@@ -55,5 +55,10 @@ func _initialize() -> void:
 	assert(store.write(loaded) and not store.read().is_empty() and not store.recovered)
 	for suffix: String in ["",".bak"]:
 		assert(DirAccess.remove_absolute(store.path+suffix)==OK)
-	print("PASS actual v1 fixture, isolated migration to v2, wildlife, weather, fatigue, damage, corrupt fields and recovery")
+	loaded.day=3
+	emit_payload(store.path+".tmp",loaded,2)
+	assert(store.read().day==3 and store.recovered and not store.migrated)
+	assert(DirAccess.remove_absolute(store.path+".tmp")==OK)
+	assert(store.read().get("day",1)==1 and store.migrated)
+	print("PASS actual v1 fixture, isolated migration to v2, wildlife, weather, fatigue, damage, corrupt fields, backup and first-write recovery")
 	g.shutdown()

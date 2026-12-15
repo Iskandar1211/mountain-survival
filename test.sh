@@ -15,6 +15,7 @@ run_test() {
 run_test core
 run_test audio
 run_test ground
+run_test seeds
 run_test loop
 run_test extra
 run_test camp

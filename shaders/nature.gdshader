@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert;
 global uniform vec4 pamir_weather;
 uniform bool first_person=false;
+instance uniform float highlight=0.;
 uniform sampler2D mineral : filter_linear_mipmap, repeat_enable;
 uniform sampler2D timber : filter_linear_mipmap, repeat_enable;
 varying vec3 local_p;
@@ -60,6 +61,10 @@ void fragment(){
 		EMISSION=tint*vec3(.14,.20,.28)*(.75+pamir_weather.w*.36);
 	} else if(kind==9) {
 		EMISSION=tint*vec3(.124,.112,.106)*pamir_weather.w;
+	}
+	if(highlight>.5 && kind!=5 && kind!=6) {
+		float edge=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+		EMISSION+=vec3(1.,.54,.13)*(.057+edge*.43);
 	}
 	ROUGHNESS=clamp(.93-wet-gloss,.24,1.);
 	METALLIC=gloss;

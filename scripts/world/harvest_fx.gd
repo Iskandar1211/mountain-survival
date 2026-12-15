@@ -1,15 +1,13 @@
 extends RefCounted
 const F = preload("res://scripts/world/forms.gd")
 const G = preload("res://scripts/world/geometry.gd")
-static var focus_material: ShaderMaterial
 
 static func focus(obj: Node3D,enabled: bool) -> void:
 	if not is_instance_valid(obj) or not obj.has_meta("kind"): return
-	if not focus_material:
-		focus_material=ShaderMaterial.new()
-		focus_material.shader=preload("res://shaders/focus.gdshader")
+	# Share the normal opaque pass, even when a resource is first targeted.
 	for mesh in obj.get_child(0).get_children():
-		if mesh is MeshInstance3D: mesh.material_overlay=focus_material if enabled else null
+		if mesh is MeshInstance3D:
+			mesh.set_instance_shader_parameter("highlight",1.0 if enabled else 0.0)
 
 static func debris(root: Node3D,p: Vector3,wood: bool,count: int) -> void:
 	var sparks := CPUParticles3D.new()

@@ -7,6 +7,8 @@ var bends := PackedFloat32Array()
 var widths := PackedFloat32Array()
 
 func configure(key: int) -> void:
+	bends.clear()
+	widths.clear()
 	flow.seed=key^170209
 	flow.noise_type=FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	flow.fractal_octaves=3

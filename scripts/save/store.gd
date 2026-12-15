@@ -45,6 +45,13 @@ func read() -> Dictionary:
 	migrated=false
 	var base := path
 	var fresh := not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak")
+	# A crash can leave a fully flushed first save before the first rename.
+	# Prefer that newer expedition over a read-only legacy slot.
+	if fresh:
+		var pending := read_file(path+".tmp")
+		if not pending.is_empty():
+			recovered=true
+			return pending
 	if fresh and legacy_path!="" and (path==CURRENT or legacy_path!=LEGACY):
 		base=legacy_path
 		migrated=true

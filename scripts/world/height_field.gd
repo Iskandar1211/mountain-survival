@@ -2,25 +2,40 @@ extends RefCounted
 ## Grid shared by collision, plant roots, water depth and object alignment.
 const N := 257
 const HALF := 256
+const LANDMARKS := [Vector2(-22,-29),Vector2(38,31),Vector2(-43,56),Vector2(51,-76)]
+var noise := FastNoiseLite.new()
+var basin := preload("res://scripts/world/basin.gd").new()
 var original := PackedFloat32Array()
 var values := PackedFloat32Array()
 var texture: ImageTexture
 
-func bake(world: Node3D) -> void:
+static func legacy_river(z: float) -> float:
+	return 15 + 12*sin(z*0.036)
+
+func height(x: float,z: float) -> float:
+	var d := minf(absf(x-legacy_river(z))-3.5,Vector2(x+4,z+68).length()-26)
+	var n := noise.get_noise_2d(x,z)
+	var ridge := smoothstep(42,235,absf(x)+absf(z)*0.46)
+	return maxf(-1.6,minf(d*0.38,1.8 + n*2 + smoothstep(5,85,d)*(6+9*n)+ridge*(75+95*n+18*absf(sin(x*0.055+z*0.027)))))
+
+func bake(key: int,extended: bool) -> void:
+	noise.seed=key
+	noise.frequency=.019
+	if extended: basin.configure(key)
 	values.resize(N*N)
 	for z in N:
 		for x in N:
-			values[x+z*N]=world.height(x*2-HALF,z*2-HALF)
+			values[x+z*N]=height(x*2-HALF,z*2-HALF)
 	# Keep old distribution decisions separate from the small graded terraces.
 	original=values.duplicate()
-	if world.extended:
+	if extended:
 		for iz in N:
 			for ix in range(101,157):
 				var idx := iz*N+ix
 				var x := ix*2-HALF
 				var z := iz*2-HALF
-				values[idx]=world.basin.carve(x,z,original[idx],world.noise.get_noise_2d(x,z))
-		for loc: Vector2 in world.LANDMARKS:
+				values[idx]=basin.carve(x,z,original[idx],noise.get_noise_2d(x,z))
+		for loc: Vector2 in LANDMARKS:
 			var floor_y := surface(loc.x,loc.y)
 			for ix in range(roundi(loc.x*.5)-3,roundi(loc.x*.5)+4):
 				for iz in range(roundi(loc.y*.5)-3,roundi(loc.y*.5)+4):

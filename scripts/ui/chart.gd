@@ -20,6 +20,17 @@ func _ready() -> void:
 	mat.shader=preload("res://shaders/chart.gdshader")
 	mat.set_shader_parameter("fibers",G.NOISE)
 
+func preview(field: RefCounted) -> void:
+	g=null
+	zoom=0
+	source=0
+	var blank := Image.create(1,1,false,Image.FORMAT_L8)
+	mat.set_shader_parameter("stands",ImageTexture.create_from_image(blank))
+	mat.set_shader_parameter("elevations",field.texture)
+	paper.texture=field.texture
+	focus(Vector2.ZERO)
+	show()
+
 func open(game: Node) -> void:
 	g=game
 	if source!=g.world.get_instance_id():
@@ -55,7 +66,7 @@ func unproject(pos: Vector2) -> Vector2:
 	return center+(pos/size-Vector2.ONE*.5)*side
 
 func _gui_input(event: InputEvent) -> void:
-	if not visible or not event is InputEventMouseButton or not event.pressed: return
+	if not g or not visible or not event is InputEventMouseButton or not event.pressed: return
 	match event.button_index:
 		MOUSE_BUTTON_LEFT: g.bearing.mark(unproject(event.position))
 		MOUSE_BUTTON_RIGHT: g.bearing.marked=false
@@ -68,7 +79,15 @@ func _gui_input(event: InputEvent) -> void:
 	accept_event()
 
 func _draw() -> void:
-	if not g: return
+	if not g:
+		var p := size*.5
+		draw_line(p,p+Vector2(22,-22),INK,2.,true)
+		draw_rect(Rect2(p+Vector2(21,-36),Vector2(83,29)),INK)
+		tag("Старт",p+Vector2(63,-17),PAPER,1,12)
+		diamond(p,11.,INK)
+		diamond(p,6.,GOLD)
+		draw_rect(Rect2(Vector2.ZERO,size),Color(PAPER,.77),false,2.)
+		return
 	var site_list: RefCounted=g.world.sites
 	for i: int in site_list.discovered:
 		var n: Node3D=site_list.places[i]

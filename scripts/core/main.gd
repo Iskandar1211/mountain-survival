@@ -251,7 +251,12 @@ func menu_rows() -> Dictionary:
 
 func action(id: String) -> void:
 	match id:
-		"new": start(randi_range(1,2147483646),{})
+		"new":
+			previous=mode
+			ui.expedition.choose(randi_range(1,2147483646))
+			set_mode("setup")
+		"depart":
+			if ui.expedition.valid(): start(ui.expedition.digits.to_int(),{})
 		"continue":
 			var data := store.read()
 			if not data.is_empty():
@@ -268,7 +273,7 @@ func action(id: String) -> void:
 		"settings","help":
 			previous=mode
 			set_mode(id)
-		"back": set_mode(previous if mode in ["settings","help"] else "play")
+		"back": set_mode(previous if mode in ["settings","help","setup"] else "play")
 		"save": save_game()
 		"home":
 			if not live or save_game():

@@ -6,6 +6,7 @@ var front := preload("res://scripts/ui/front.gd").new()
 var hud := preload("res://scripts/ui/hud.gd").new()
 var pack := preload("res://scripts/ui/pack.gd").new()
 var chart := preload("res://scripts/ui/chart.gd").new()
+var expedition := preload("res://scripts/ui/expedition.gd").new()
 var drag := -1
 var split := false
 var focus_slot := 0
@@ -19,6 +20,7 @@ func _ready() -> void:
 	add_child(chart)
 
 func _process(dt: float) -> void:
+	if g and g.mode=="setup": expedition.tick(chart,dt)
 	timer=maxf(0.,timer-dt)
 	queue_redraw()
 
@@ -53,6 +55,8 @@ func _draw() -> void:
 		hud.draw(self,get_process_delta_time())
 	elif g.mode in ["menu","pause","dead"]:
 		front.panel(self)
+	elif g.mode=="setup":
+		expedition.draw(self,chart)
 	elif g.mode=="loading":
 		draw_rect(Rect2(Vector2.ZERO,size),Color(SHADE,.68))
 		ridge(mid+Vector2.UP*30,1.31)
@@ -124,6 +128,12 @@ func controls(p: Vector2) -> void:
 
 func navigation(key: int) -> bool:
 	if g.mode in ["play","loading"]: return false
+	if g.mode=="setup":
+		if key==KEY_ESCAPE: return false
+		if key in [KEY_ENTER,KEY_KP_ENTER]:
+			if expedition.valid(): activate("depart",false)
+		else: expedition.input(key)
+		return true
 	if key==KEY_ENTER or key==KEY_KP_ENTER:
 		if g.mode in ["menu","pause","dead"]: activate(focus_key if focus_key!="" else front.highlight,false)
 		elif g.mode in ["craft","build"] and zones.has("make_"+pack.recipe): activate("make_"+pack.recipe,false)
@@ -155,8 +165,11 @@ func activate(key: String,double_click: bool) -> void:
 		var found: Node3D=g.world.sites.places[key.substr(5).to_int()]
 		g.bearing.mark(Vector2(found.position.x,found.position.z))
 		chart.focus(g.bearing.pin)
-	elif key in ["new","continue"]:
+	elif key=="reroll": expedition.input(KEY_R)
+	elif key=="select_seed": expedition.replace=true
+	elif key in ["depart","continue"]:
 		if key=="continue" and not g.has_save: return
+		if key=="depart" and not expedition.valid(): return
 		g.set_mode("loading")
 		await RenderingServer.frame_post_draw
 		g.action(key)

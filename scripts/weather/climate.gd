@@ -133,7 +133,11 @@ func illuminate() -> void:
 func precipitation(p: Vector3,covered: bool) -> void:
 	var snow := weather in [3,6]
 	rain.position=p+Vector3.UP*6
-	rain.emitting=snow or weather==2
+	var precipitating := snow or weather==2
+	# Remaining snow particles must not turn into rain streaks on a sunny day.
+	if precipitating or rain.emitting:
+		rain.emitting=precipitating
+	if not precipitating: return
 	rain.gravity=Vector3(9 if weather==6 else 2,-9 if snow else -26,0)
 	drops.set_shader_parameter("snow",snow)
 	drops.set_shader_parameter("dry_radius",2.1 if covered else 0.0)

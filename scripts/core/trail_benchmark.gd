@@ -27,9 +27,12 @@ func run(g: Node) -> void:
 	g.camp.spawn(["shelter",g.world.point(0,-3)+Vector3.UP*.137,0.,false])
 	g.camp.spawn(["fire",g.world.point(1.86,-.56)+Vector3.UP*.045,0.,true])
 	g.world.soil.refresh()
-	for i in 75: await g.get_tree().process_frame
+	for i in 40: await g.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var framebuffer: Vector2i=g.get_viewport().get_texture().get_image().get_size()
+	for i in 35: await g.get_tree().process_frame
 	print("TRAIL seed 731  load %.0f ms"%load_ms,"  window ",g.get_window().size,
-		"  viewport ",g.get_viewport().get_texture().get_size(),"  scale ",g.get_viewport().scaling_3d_scale,
+		"  framebuffer ",framebuffer,"  scale ",g.get_viewport().scaling_3d_scale,
 		"  VSync ",g.settings["VSync"],"  quality ",g.settings["Графика"])
 	for label: String in VIEWS:
 		var t: float=20.37 if label=="camp" else (16.5 if label=="grove" else 14.95)
@@ -41,18 +44,33 @@ func run(g: Node) -> void:
 		frame(g,label,0.)
 		for i in (74 if label=="blizzard" else 21): await g.get_tree().process_frame
 		var sample := PackedInt64Array()
+		var pipelines := counts()
+		var stalls := PackedStringArray()
 		var before := Time.get_ticks_usec()
 		for j in FRAMES:
 			frame(g,label,float(j)/(FRAMES-1))
 			await g.get_tree().process_frame
 			var now := Time.get_ticks_usec()
 			sample.append(now-before)
+			if now-before>25000:
+				var obj: Node3D=g.gather.target
+				var target := str(obj.get_meta("kind",obj.get_meta("building","other"))) if is_instance_valid(obj) else "-"
+				stalls.append("%s frame %d %.2f ms at %s target %s pipelines %s" % [label,j,(now-before)*.001,g.player.position,target,counts()-pipelines])
 			before=now
 		times.append_array(sample)
 		report(label,sample)
+		var compiled := counts()-pipelines
+		if compiled!=Vector4i.ZERO: print("pipelines added (canvas, mesh, draw, specialized) ",compiled)
+		for entry in stalls: print("slow ",entry)
 	report("TOTAL",times)
 	print("TRAIL DONE")
 	g.shutdown()
+
+func counts() -> Vector4i:
+	return Vector4i(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION))
 
 func frame(g: Node,label: String,t: float) -> void:
 	var x := .0

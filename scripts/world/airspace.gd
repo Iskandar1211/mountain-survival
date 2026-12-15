@@ -5,7 +5,6 @@ const G = preload("res://scripts/world/geometry.gd")
 var birds := MultiMeshInstance3D.new()
 var banks := MultiMeshInstance3D.new()
 var clock := 0.
-var wind := .0
 var orbit := Vector3(-4.,0.,-74.)
 
 func populate(key: int) -> void:

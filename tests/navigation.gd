@@ -11,7 +11,29 @@ func _initialize() -> void:
 	g.testing=true
 	root.add_child(g)
 	await process_frame
-	g.start(731,{})
+	g.action("new")
+	assert(g.mode=="setup")
+	var plan := g.ui.expedition
+	press(KEY_0)
+	assert(not plan.valid())
+	press(KEY_ENTER)
+	assert(g.mode=="setup")
+	for i in 10: press(KEY_9)
+	assert(not plan.valid())
+	press(KEY_DELETE)
+	for digit: Key in [KEY_KP_7,KEY_3,KEY_1,KEY_0,KEY_BACKSPACE]: press(digit)
+	plan.tick(g.ui.chart,.21)
+	assert(plan.valid() and plan.displayed==731)
+	press(KEY_ESCAPE)
+	assert(g.mode=="menu" and not g.ui.chart.visible)
+	g.action("new")
+	plan.choose(39)
+	plan.tick(g.ui.chart,.21)
+	plan.choose(731)
+	plan.tick(g.ui.chart,.21)
+	g.action("depart")
+	assert(g.key==731 and g.world.field.values==plan.field.values)
+	print("PASS custom seed, overflow, keypad, cancellation, re-roll and preview match")
 	g.set_physics_process(false)
 	g.player.active=false
 	for mode: Key in [KEY_I,KEY_C,KEY_B,KEY_M]:

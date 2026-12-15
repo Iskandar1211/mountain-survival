@@ -65,6 +65,11 @@ func _initialize() -> void:
 	await view_at("snow",0,0,-19,-5,14,3)
 	await view_at("rain",0,0,-19,-5,12,2)
 	await view_at("storm",0,0,-19,-5,12,6)
+	# Cut from storm to clear weather. Ordinary play lets the flakes fall out.
+	game.sky.rain.emitting=false
+	game.sky.rain.restart(true)
+	game.sky.rain.emitting=false
+	game.sky.snow_pack=0.
 	for i in 4:
 		var name_tag: String=["hare","stag","wolf","bear"][i]
 		if name_tag not in names and not names.is_empty(): continue
@@ -86,10 +91,22 @@ func _initialize() -> void:
 	game.torch.visible=false
 	game.bag.add("axe")
 	game.held_model.update_item("axe",.3,0.0)
+	if names.is_empty() or names.has("impact"):
+		var tree: Node3D=game.world.nodes[4006]
+		for i in 4:
+			game.held_model.swing=1.-[.128,.36,.57,.78][i]
+			game.held_model.update_item("axe",0.,0.)
+			await view_at(["lift","impact","follow","lower"][i],tree.position.x,tree.position.z+2.36,0.,-8.,15.)
+		game.held_model.update_item("axe",.4,0.)
 	game.camp.spawn(["shelter",game.world.point(0,-3)+Vector3.UP*.13,0.0,false])
 	game.camp.spawn(["fire",game.world.point(1.86,-.56)+Vector3.UP*.045,0.0,true])
 	await view_at("tools",2.2,3.62,5,-7,15)
 	await view_at("camp",2.9,3.14,12,-8,20)
+	game.held_model.update_item("water",.4,0.)
+	game.held_model.use_food=.50
+	game.held_model.update_item("water",0.,0.)
+	await view_at("drink",2.9,3.14,12,-8,14.6)
+	game.held_model.use_food=0.
 	game.held_model.update_item("",.4,0.)
 	await view_at("inside",.25,-1.91,27,-34,15)
 	if names.is_empty() or names.has("bag") or names.has("map") or names.has("craft") or names.has("panels"):

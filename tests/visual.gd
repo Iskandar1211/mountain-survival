@@ -95,14 +95,29 @@ func _initialize() -> void:
 	await frames(8)
 	await click("back")
 	await click("new")
+	var plan := game.ui.expedition
+	verify(game.mode=="setup" and plan.valid() and game.ui.chart.visible,"new expedition relief preview")
+	await press(KEY_BACKSPACE)
+	verify(not plan.valid() and not game.ui.zones.has("depart"),"empty seed disables start")
+	await click("reroll")
+	verify(plan.valid() and plan.displayed==plan.digits.to_int(),"generate another preview")
+	await press(KEY_7)
+	await press(KEY_3)
+	await press(KEY_1)
+	await frames(16)
+	verify(plan.displayed==731 and game.ui.chart.visible,"type seed 731")
+	await capture("setup")
+	await click("depart")
 	await physics(24)
-	verify(game.mode=="play" and game.player.active and game.live,"click new expedition")
+	verify(game.mode=="play" and game.player.active and game.live and game.key==731,"click new expedition")
+	verify(plan.field.values==game.world.field.values,"map and terrain match exactly")
 	verify(Input.mouse_mode==Input.MOUSE_MODE_CAPTURED,"mouse captured")
-	game.start(731,{})
 	var p := game.player
 	# Preserve the fixed route while measuring keyboard input. Re-enable
 	# mouse routing for the jump, crouch and mouse-look checks below.
 	p.set_process_input(false)
+	p.rotation.y=-.203
+	p.eye.rotation.x=-.101
 	await physics(36)
 	await capture("valley")
 	var start := p.position
